@@ -1,0 +1,748 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="About_Description" xml:space="preserve">
+    <value>An ASIO/WASAPI Exclusive middleware for osu! players. Exploring the limits of low-latency audio.</value>
+  </data>
+  <data name="About_DragToExplore" xml:space="preserve">
+    <value>Drag the sphere to explore the list</value>
+  </data>
+  <data name="About_ExploreMore" xml:space="preserve">
+    <value>Explore More</value>
+  </data>
+  <data name="About_SpecialThanks" xml:space="preserve">
+    <value>Special Thanks</value>
+  </data>
+  <data name="About_SpecialThanksDescription" xml:space="preserve">
+    <value>Thanks to all supporters of KeyASIO, you make this project better</value>
+  </data>
+  <data name="About_Title" xml:space="preserve">
+    <value>KeyASIO Audio Backend</value>
+  </data>
+  <data name="About_Visit" xml:space="preserve">
+    <value>Visit</value>
+  </data>
+  <data name="App_Title" xml:space="preserve">
+    <value>KeyASIO</value>
+  </data>
+  <data name="Audio_BackendSelection" xml:space="preserve">
+    <value>Backend Selection</value>
+  </data>
+  <data name="Settings_MmcssDescription" xml:space="preserve">
+    <value>Prioritize the gameplay sync thread during ASIO playback on Windows.</value>
+  </data>
+  <data name="Audio_AsioFrames" xml:space="preserve">
+    <value>Buffer frames</value>
+  </data>
+  <data name="Audio_AsioFramesHint" xml:space="preserve">
+    <value>When two values appear, the requested frame count is followed by the actual count.</value>
+  </data>
+  <data name="Audio_AsioRender" xml:space="preserve">
+    <value>Render P99 / P99.9</value>
+  </data>
+  <data name="Audio_AsioOverruns" xml:space="preserve">
+    <value>Over budget</value>
+  </data>
+  <data name="Audio_AsioKey" xml:space="preserve">
+    <value>Key to buffer P99</value>
+  </data>
+  <data name="Audio_AsioKeyHint" xml:space="preserve">
+    <value>Input processing P99 {0:F2} ms · Queue wait P99 {1:F2} ms. Based on {2} recent blocks with a key press. Excludes hardware latency.</value>
+  </data>
+  <data name="Audio_Buffer" xml:space="preserve">
+    <value>Buffer</value>
+  </data>
+  <data name="Audio_ClearDevice" xml:space="preserve">
+    <value>Clear Device</value>
+  </data>
+  <data name="Audio_Device" xml:space="preserve">
+    <value>Audio Device</value>
+  </data>
+  <data name="Audio_DriverPanel" xml:space="preserve">
+    <value>Driver Panel</value>
+  </data>
+  <data name="Audio_DriverType" xml:space="preserve">
+    <value>Driver Type</value>
+  </data>
+  <data name="Audio_EngineStatus" xml:space="preserve">
+    <value>Engine Status</value>
+  </data>
+  <data name="Audio_Exclusive" xml:space="preserve">
+    <value>Exclusive</value>
+  </data>
+  <data name="Audio_ExclusiveMode" xml:space="preserve">
+    <value>Exclusive Mode</value>
+  </data>
+  <data name="Audio_ForceBufferSize" xml:space="preserve">
+    <value>Force Buffer Size</value>
+  </data>
+  <data name="Audio_ForceBufferSizeDescription" xml:space="preserve">
+    <value>For some ASIO drivers, the buffer size can be manually specified at creation. However, this option has no effect on most sound card drivers.</value>
+  </data>
+  <data name="Audio_InfoBar_Message_AsioDetected" xml:space="preserve">
+    <value>ASIO driver detected. Recommended to select 'ASIO' driver type.</value>
+  </data>
+  <data name="Audio_InfoBar_Message_AsioMissing" xml:space="preserve">
+    <value>ASIO driver not detected. Recommended to use WASAPI Exclusive mode.</value>
+  </data>
+  <data name="Audio_InfoBar_Message_AsioReady" xml:space="preserve">
+    <value>Low latency system is ready.</value>
+  </data>
+  <data name="Audio_InfoBar_Message_DirectSound_AsioAvailable" xml:space="preserve">
+    <value>DirectSound is a high-latency compatibility mode. Recommended to select 'ASIO' instead.</value>
+  </data>
+  <data name="Audio_InfoBar_Message_DirectSound_WasapiAvailable" xml:space="preserve">
+    <value>DirectSound is a high-latency compatibility mode. Recommended to select 'WASAPI' instead.</value>
+  </data>
+  <data name="Audio_InfoBar_Message_WasapiExclusiveReady" xml:space="preserve">
+    <value>Low latency system is ready. If playback fails or crackles, try increasing 'Target Latency'.</value>
+  </data>
+  <data name="Audio_InfoBar_Message_WasapiNonExclusive" xml:space="preserve">
+    <value>Exclusive mode is disabled, which may result in higher latency.</value>
+  </data>
+  <data name="Audio_InfoBar_Title_Attention" xml:space="preserve">
+    <value>Attention</value>
+  </data>
+  <data name="Audio_InfoBar_Title_Error" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="Audio_InfoBar_Title_Ready" xml:space="preserve">
+    <value>Ready</value>
+  </data>
+  <data name="Audio_InfoBar_Title_Suggestion" xml:space="preserve">
+    <value>Suggestion</value>
+  </data>
+  <data name="Audio_Latency" xml:space="preserve">
+    <value>Latency</value>
+  </data>
+  <data name="Audio_LatencyAndBuffer" xml:space="preserve">
+    <value>Latency &amp; Buffer</value>
+  </data>
+  <data name="Audio_Limiter" xml:space="preserve">
+    <value>Audio Limiter</value>
+  </data>
+  <data name="Audio_LimiterDescription" xml:space="preserve">
+    <value>Prevents clipping when hitsounds stack. 'Soft' mode is recommended; disable for raw audio. Note: 'Peak' mode increases CPU usage.</value>
+  </data>
+  <data name="Audio_LimiterType_Hard" xml:space="preserve">
+    <value>Hard (Clipping)</value>
+  </data>
+  <data name="Audio_LimiterType_Peak" xml:space="preserve">
+    <value>Peak (Lookahead)</value>
+  </data>
+  <data name="Audio_LimiterType_Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Audio_LimiterType_Soft" xml:space="preserve">
+    <value>Soft (Saturation)</value>
+  </data>
+  <data name="Audio_NoDeviceSelected" xml:space="preserve">
+    <value>No device selected. </value>
+  </data>
+  <data name="Audio_OutputDevice" xml:space="preserve">
+    <value>Output Device</value>
+  </data>
+  <data name="Audio_Processing" xml:space="preserve">
+    <value>Audio Processing</value>
+  </data>
+  <data name="Audio_ReloadDevice" xml:space="preserve">
+    <value>Reload Device</value>
+  </data>
+  <data name="Audio_SampleRate" xml:space="preserve">
+    <value>Sample Rate</value>
+  </data>
+  <data name="Audio_TargetLatency" xml:space="preserve">
+    <value>Target Latency</value>
+  </data>
+  <data name="BalanceMode_LinearStereoPan" xml:space="preserve">
+    <value>Linear Pan</value>
+  </data>
+  <data name="BalanceMode_ConstantPower" xml:space="preserve">
+    <value>Equal-Power Pan</value>
+  </data>
+  <data name="BalanceMode_ProMixFocus" xml:space="preserve">
+    <value>ProMix Focus</value>
+  </data>
+  <data name="BalanceMode_Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Common_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Common_Discard" xml:space="preserve">
+    <value>Discard</value>
+  </data>
+  <data name="Common_Done" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="Common_GoToSettings" xml:space="preserve">
+    <value>Go to settings</value>
+  </data>
+  <data name="Common_Later" xml:space="preserve">
+    <value>Later</value>
+  </data>
+  <data name="Common_No" xml:space="preserve">
+    <value>No</value>
+  </data>
+  <data name="Common_Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Common_OK" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="Common_On" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="Common_Update" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="Common_Yes" xml:space="preserve">
+    <value>Yes</value>
+  </data>
+  <data name="Dashboard_Beatmap" xml:space="preserve">
+    <value>Beatmap</value>
+  </data>
+  <data name="Dashboard_EditBindings" xml:space="preserve">
+    <value>Edit Bindings</value>
+  </data>
+  <data name="Dashboard_Keys" xml:space="preserve">
+    <value>Keys</value>
+  </data>
+  <data name="Dashboard_PlayTime" xml:space="preserve">
+    <value>Play Time</value>
+  </data>
+  <data name="Dashboard_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Dashboard_SyncStatus" xml:space="preserve">
+    <value>Sync Status</value>
+  </data>
+  <data name="Dashboard_Sync_All_Tooltip" xml:space="preserve">
+    <value>Sync both hitsounds and music</value>
+  </data>
+  <data name="Dashboard_Sync_SFX" xml:space="preserve">
+    <value>SFX</value>
+  </data>
+  <data name="Dashboard_Sync_SFX_Tooltip" xml:space="preserve">
+    <value>Sync hitsounds only</value>
+  </data>
+  <data name="Error_OSNotSupported" xml:space="preserve">
+    <value>Current OS version {0} is not supported. Requires Windows Vista or later.</value>
+  </data>
+  <data name="KeyBinding_BindLeftMouse" xml:space="preserve">
+    <value>Bind Left Mouse Button</value>
+  </data>
+  <data name="KeyBinding_BindLeftMouseTooltip" xml:space="preserve">
+    <value>Click here to bind Left Mouse Button</value>
+  </data>
+  <data name="KeyBinding_EditBindings" xml:space="preserve">
+    <value>Edit Bindings</value>
+  </data>
+  <data name="KeyBinding_Message" xml:space="preserve">
+    <value>Press any key to bind...</value>
+  </data>
+  <data name="MainWindow_ClickToUpdate" xml:space="preserve">
+    <value>Click to Update</value>
+  </data>
+  <data name="MainWindow_DeviceInitFailed_Title" xml:space="preserve">
+    <value>Device Initialization Failed</value>
+  </data>
+  <data name="MainWindow_ErrorReporting_Content" xml:space="preserve">
+    <value>Send logs and errors to developer?
+You can change option later.</value>
+  </data>
+  <data name="MainWindow_ErrorReporting_Title" xml:space="preserve">
+    <value>Enable Error Reporting</value>
+  </data>
+  <data name="MainWindow_LoadSkins_Content" xml:space="preserve">
+    <value>Do you want to load skins from osu! folder?</value>
+  </data>
+  <data name="MainWindow_LoadSkins_Title" xml:space="preserve">
+    <value>Load Skins</value>
+  </data>
+  <data name="MainWindow_RulesUpdated_Content" xml:space="preserve">
+    <value>The latest memory rules have been downloaded and applied.</value>
+  </data>
+  <data name="MainWindow_RulesUpdated_Title" xml:space="preserve">
+    <value>Rules Updated</value>
+  </data>
+  <data name="MainWindow_UpdateAvailable_Content" xml:space="preserve">
+    <value>Update {0} is Now Available.</value>
+  </data>
+  <data name="MainWindow_UpdateAvailable_Title" xml:space="preserve">
+    <value>Update Available</value>
+  </data>
+  <data name="MainWindow_UpdateLatest_Content" xml:space="preserve">
+    <value>You are using the latest version.</value>
+  </data>
+  <data name="MainWindow_Updating_Title" xml:space="preserve">
+    <value>Updating</value>
+  </data>
+  <data name="Message_RestartRequired" xml:space="preserve">
+    <value>Changes require application to take effect</value>
+  </data>
+  <data name="Page_About" xml:space="preserve">
+    <value>About</value>
+  </data>
+  <data name="Page_AudioEngine" xml:space="preserve">
+    <value>Audio Engine</value>
+  </data>
+  <data name="Page_Dashboard" xml:space="preserve">
+    <value>Dashboard</value>
+  </data>
+  <data name="Page_Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Page_SyncMode" xml:space="preserve">
+    <value>Sync Mode</value>
+  </data>
+  <data name="Plugin_Corrupted" xml:space="preserve">
+    <value>Plugin Missing</value>
+  </data>
+  <data name="Preset_AppliedContent" xml:space="preserve">
+    <value>Successfully switched to: {0}</value>
+  </data>
+  <data name="Preset_AppliedTitle" xml:space="preserve">
+    <value>Preset Activated</value>
+  </data>
+  <data name="Preset_Extreme" xml:space="preserve">
+    <value>Extreme</value>
+  </data>
+  <data name="Preset_ExtremeDescription" xml:space="preserve">
+    <value>Maximizes performance output for ultra-low latency, suitable for high-performance scenarios.</value>
+  </data>
+  <data name="Preset_Fast" xml:space="preserve">
+    <value>Efficient</value>
+  </data>
+  <data name="Preset_FastDescription" xml:space="preserve">
+    <value>Standard resource usage to deliver the best listening experience, suitable for most gameplay scenarios.</value>
+  </data>
+  <data name="Preset_SelectionDescription" xml:space="preserve">
+    <value>Please choose an appropriate mode based on your device performance and usage needs.</value>
+  </data>
+  <data name="Preset_SelectionTitle" xml:space="preserve">
+	  <value>Select Preset</value>
+  </data>
+  <data name="Settings_About" xml:space="preserve">
+    <value>About</value>
+  </data>
+  <data name="Settings_AllowMultipleInstances" xml:space="preserve">
+    <value>Allow Multiple Instances</value>
+  </data>
+  <data name="Settings_Apply" xml:space="preserve">
+    <value>Apply Settings</value>
+  </data>
+  <data name="Settings_CheckForUpdates" xml:space="preserve">
+    <value>Check for Updates</value>
+  </data>
+  <data name="Settings_CopyrightLine" xml:space="preserve">
+    <value>Copyright © 2022-2026 Milkitic (aka. yf_bmp).</value>
+  </data>
+  <data name="Settings_DebugConsole" xml:space="preserve">
+    <value>Debug Console</value>
+  </data>
+  <data name="Settings_EnableAvx512" xml:space="preserve">
+    <value>Enable AVX-512</value>
+  </data>
+  <data name="Settings_Environment" xml:space="preserve">
+    <value>Environment</value>
+  </data>
+  <data name="Settings_ErrorReporting" xml:space="preserve">
+    <value>Error Reporting</value>
+  </data>
+  <data name="Settings_ExtendedVolume" xml:space="preserve">
+    <value>Extended Volume</value>
+  </data>
+  <data name="Settings_ExtendedVolumeDescription" xml:space="preserve">
+    <value>Allow volume up to 150%</value>
+  </data>
+  <data name="Settings_FollowSystem" xml:space="preserve">
+    <value>Follow System</value>
+  </data>
+  <data name="Settings_General" xml:space="preserve">
+    <value>General</value>
+  </data>
+  <data name="Settings_InputAndPerformance" xml:space="preserve">
+    <value>Input &amp; Performance</value>
+  </data>
+  <data name="Settings_Language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="Settings_LegacyModeDescription" xml:space="preserve">
+    <value>Disables syncing; responds only to raw key presses. Intended for testing purposes.</value>
+  </data>
+  <data name="Settings_LegacyModeKeyOnly" xml:space="preserve">
+    <value>Legacy Mode (Key Only)</value>
+  </data>
+  <data name="Settings_LicensedUnderMpl" xml:space="preserve">
+    <value>Licensed under MPL-2.0</value>
+  </data>
+  <data name="Settings_NoUpdatesAvailable" xml:space="preserve">
+    <value>No updates available.</value>
+  </data>
+  <data name="Settings_OsuFolderPath" xml:space="preserve">
+    <value>osu! Folder Path</value>
+  </data>
+  <data name="Settings_PerformanceBoost" xml:space="preserve">
+    <value>Provides additional performance gains in audio processing.</value>
+  </data>
+  <data name="Settings_PresetMode" xml:space="preserve">
+    <value>Preset Mode</value>
+  </data>
+  <data name="Settings_PresetModeDescription" xml:space="preserve">
+    <value>Quickly apply preset configurations to suit different usage scenarios.</value>
+  </data>
+  <data name="Settings_RawInput" xml:space="preserve">
+    <value>Raw Input</value>
+  </data>
+  <data name="Settings_RawInputDescription" xml:space="preserve">
+    <value>Provides better performance for triggered clicks. If you encounter compatibility issues, disable this option; a low-level keyboard hook (WH_KEYBOARD_LL) will be used instead.</value>
+  </data>
+  <data name="Settings_SelectOsuFolder_Title" xml:space="preserve">
+    <value>Select osu! Folder</value>
+  </data>
+  <data name="Settings_Theme" xml:space="preserve">
+    <value>Theme</value>
+  </data>
+  <data name="Settings_Theme_Dark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="Settings_Theme_Light" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="Settings_UpdateAvailablePrefix" xml:space="preserve">
+    <value>Update available: v</value>
+  </data>
+  <data name="Settings_Updates" xml:space="preserve">
+    <value>Updates</value>
+  </data>
+  <data name="Sync_AdvancedSettings" xml:space="preserve">
+    <value>Advanced Settings</value>
+  </data>
+  <data name="Sync_AudioField" xml:space="preserve">
+    <value>Audio Field</value>
+  </data>
+  <data name="Sync_AudioFilters" xml:space="preserve">
+    <value>Audio Filters</value>
+  </data>
+  <data name="Sync_AutoLoadSkins" xml:space="preserve">
+    <value>Auto Load Skins from osu!</value>
+  </data>
+  <data name="Sync_BalanceMode" xml:space="preserve">
+    <value>Balance Mode</value>
+  </data>
+  <data name="Sync_BalanceModeDescription" xml:space="preserve">
+    <value>Choose a stereo panning law. Equal-Power and Linear Stereo Pan are standard algorithms; ProMix Focus is KeyASIO's center-preserving sound-field effect.</value>
+  </data>
+  <data name="Sync_DisableComboBreak" xml:space="preserve">
+    <value>Disable Combo Break</value>
+  </data>
+  <data name="Sync_DisableMapHitsounds" xml:space="preserve">
+    <value>Disable Map Hitsounds</value>
+  </data>
+  <data name="Sync_DisableSliderTicks" xml:space="preserve">
+    <value>Disable Slider Ticks</value>
+  </data>
+  <data name="Sync_DisableStoryboard" xml:space="preserve">
+    <value>Disable Storyboard</value>
+  </data>
+  <data name="Sync_ForceNightcore" xml:space="preserve">
+    <value>Force Nightcore Beats</value>
+  </data>
+  <data name="Sync_GeneralScanInterval" xml:space="preserve">
+    <value>General Scan Interval (ms)</value>
+  </data>
+  <data name="Sync_GeneralScanIntervalDescription" xml:space="preserve">
+    <value>Lower values update generic fields more promptly. Increase to reduce CPU usage.</value>
+  </data>
+  <data name="Sync_IgnoreVolumeChanges" xml:space="preserve">
+    <value>Ignore Volume Changes</value>
+  </data>
+  <data name="Sync_MusicControl" xml:space="preserve">
+    <value>Music Control</value>
+  </data>
+  <data name="Sync_SelectedSkin" xml:space="preserve">
+    <value>Selected Skin</value>
+  </data>
+  <data name="Sync_SkinDescription" xml:space="preserve">
+    <value>Assets loaded from your local installation. </value>
+  </data>
+  <data name="Sync_SkinResources" xml:space="preserve">
+    <value>Skin Resources</value>
+  </data>
+  <data name="Sync_SliderTailBehavior" xml:space="preserve">
+    <value>Slider Tail Behavior</value>
+  </data>
+  <data name="Sync_StereoWidth" xml:space="preserve">
+    <value>Pan Strength</value>
+  </data>
+  <data name="Sync_TimingScanInterval" xml:space="preserve">
+    <value>Timing Scan Interval (ms)</value>
+  </data>
+  <data name="Sync_TimingScanIntervalDescription" xml:space="preserve">
+    <value>Lower values update timing fields more promptly. Increase if audio cutting occurs.</value>
+  </data>
+  <data name="Sync_RtssMonitoring" xml:space="preserve">
+    <value>RTSS Monitoring</value>
+  </data>
+  <data name="Sync_RtssMonitoringDescription" xml:space="preserve">
+    <value>Display debug data in real time via RTSS (Rivatuner Statistics Server).</value>
+  </data>
+  <data name="Sync_WidthNarrow" xml:space="preserve">
+    <value>Subtle</value>
+  </data>
+  <data name="Sync_WidthNormal" xml:space="preserve">
+    <value>Normal</value>
+  </data>
+  <data name="Sync_WidthWide" xml:space="preserve">
+    <value>Strong</value>
+  </data>
+  <data name="TrayIcon_Exit" xml:space="preserve">
+    <value>Exit</value>
+  </data>
+  <data name="TrayIcon_OpenAsioPanel" xml:space="preserve">
+    <value>Open ASIO Options</value>
+  </data>
+  <data name="TrayIcon_OpenDashboard" xml:space="preserve">
+    <value>Open Dashboard</value>
+  </data>
+  <data name="Volume_Effect" xml:space="preserve">
+    <value>Effect</value>
+  </data>
+  <data name="Volume_Master" xml:space="preserve">
+    <value>Master</value>
+  </data>
+  <data name="Volume_Music" xml:space="preserve">
+    <value>Music</value>
+  </data>
+  <data name="Volume_Title" xml:space="preserve">
+    <value>Volume Control</value>
+  </data>
+  <data name="Wizard_ApplyAndTest" xml:space="preserve">
+    <value>Apply &amp; Test</value>
+  </data>
+  <data name="Wizard_BackToConfig" xml:space="preserve">
+    <value>Back to Config</value>
+  </data>
+  <data name="Wizard_BackToSelection" xml:space="preserve">
+    <value>Back to Selection</value>
+  </data>
+  <data name="Wizard_Config_Device" xml:space="preserve">
+    <value>Output Device</value>
+  </data>
+  <data name="Wizard_Config_Driver" xml:space="preserve">
+    <value>Driver Type</value>
+  </data>
+  <data name="Wizard_Config_Title" xml:space="preserve">
+    <value>Audio Configuration</value>
+  </data>
+  <data name="Wizard_Finish" xml:space="preserve">
+    <value>Finish</value>
+  </data>
+  <data name="Wizard_Mode_Hardware" xml:space="preserve">
+    <value>Hardware Mix (Multi-Output)</value>
+  </data>
+  <data name="Wizard_Mode_Hardware_Desc" xml:space="preserve">
+    <value>I have a dedicated sound card or mixer. I can route osu! and KeyASIO to different outputs.</value>
+  </data>
+  <data name="Wizard_Mode_Software" xml:space="preserve">
+    <value>Software Mix (ProMix)</value>
+  </data>
+  <data name="Wizard_Mode_Software_Desc" xml:space="preserve">
+    <value>I use standard headphones/speakers. Let KeyASIO handle the mixing.</value>
+  </data>
+  <data name="Wizard_Mode_Title" xml:space="preserve">
+    <value>Select Audio Mode</value>
+  </data>
+  <data name="Wizard_Next" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="Wizard_Previous" xml:space="preserve">
+    <value>Previous</value>
+  </data>
+  <data name="Wizard_Privacy_CheckUpdates" xml:space="preserve">
+    <value>Check for updates automatically</value>
+  </data>
+  <data name="Wizard_Privacy_CrashReport" xml:space="preserve">
+    <value>Send anonymous crash reports</value>
+  </data>
+  <data name="Wizard_Privacy_Title" xml:space="preserve">
+    <value>Privacy &amp; Updates</value>
+  </data>
+  <data name="Wizard_Retry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="Wizard_Skip" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="Wizard_Start" xml:space="preserve">
+    <value>Start Setup</value>
+  </data>
+  <data name="Wizard_Test_KeySound" xml:space="preserve">
+    <value>Test Key Sound</value>
+  </data>
+  <data name="Wizard_Test_Music" xml:space="preserve">
+    <value>Test Music</value>
+  </data>
+  <data name="Wizard_Test_Title" xml:space="preserve">
+    <value>Audio Test</value>
+  </data>
+  <data name="Wizard_Title" xml:space="preserve">
+    <value>Setup Wizard</value>
+  </data>
+  <data name="Wizard_VirtualDriver_Detected" xml:space="preserve">
+    <value>Virtual Driver Detected</value>
+  </data>
+  <data name="Wizard_VirtualDriver_Install" xml:space="preserve">
+    <value>Install Virtual Driver</value>
+  </data>
+  <data name="Wizard_Welcome_Feature1" xml:space="preserve">
+    <value>Extreme Low Latency
+(ASIO / WASAPI Exclusive)</value>
+  </data>
+  <data name="Wizard_Welcome_Feature2" xml:space="preserve">
+    <value>Automatic Sync
+(osu! Data Sync)</value>
+  </data>
+  <data name="Wizard_Welcome_Feature3" xml:space="preserve">
+    <value>Advanced Mixing
+(Personalized DSP Processing)</value>
+  </data>
+  <data name="Wizard_Welcome_Subtitle" xml:space="preserve">
+    <value>An ASIO/WASAPI Exclusive middleware for osu! players. Exploring the limits of low-latency audio.</value>
+  </data>
+  <data name="Wizard_Welcome_Title" xml:space="preserve">
+    <value>Welcome to KeyASIO</value>
+  </data>
+  <data name="Settings_UpdateChannel" xml:space="preserve">
+    <value>Update Channel</value>
+  </data>
+  <data name="UpdateChannel_Stable" xml:space="preserve">
+    <value>Stable</value>
+  </data>
+  <data name="UpdateChannel_Beta" xml:space="preserve">
+    <value>Beta</value>
+  </data>
+  <data name="UpdateChannel_Alpha" xml:space="preserve">
+    <value>Alpha</value>
+  </data>
+  <data name="Wizard_SubTitle" xml:space="preserve">
+    <value>Configure KeyASIO in just a few steps.</value>
+  </data>
+</root>

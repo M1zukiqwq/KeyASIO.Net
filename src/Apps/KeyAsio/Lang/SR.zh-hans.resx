@@ -1,0 +1,749 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="About_Description" xml:space="preserve">
+    <value>致力于为osu!玩家提供极致的低延迟音频体验。支持多种后端模式，兼容性强，配置灵活。</value>
+  </data>
+  <data name="About_DragToExplore" xml:space="preserve">
+    <value>拖动球体探索名单</value>
+  </data>
+  <data name="About_ExploreMore" xml:space="preserve">
+    <value>探索更多</value>
+  </data>
+  <data name="About_SpecialThanks" xml:space="preserve">
+    <value>特别感谢</value>
+  </data>
+  <data name="About_SpecialThanksDescription" xml:space="preserve">
+    <value>感谢所有支持 KeyASIO 的支持者们，你们让这个项目变得更好</value>
+  </data>
+  <data name="About_Title" xml:space="preserve">
+    <value>KeyASIO Audio Backend</value>
+  </data>
+  <data name="About_Visit" xml:space="preserve">
+    <value>访问</value>
+  </data>
+  <data name="App_Title" xml:space="preserve">
+    <value>KeyASIO</value>
+  </data>
+  <data name="Audio_BackendSelection" xml:space="preserve">
+    <value>后端选择</value>
+  </data>
+  <data name="Settings_MmcssDescription" xml:space="preserve">
+    <value>在 Windows 上使用 ASIO 游玩时，提高打击音同步线程的调度优先级。</value>
+  </data>
+  <data name="Audio_AsioFrames" xml:space="preserve">
+    <value>缓冲帧数</value>
+  </data>
+  <data name="Audio_AsioFramesHint" xml:space="preserve">
+    <value>显示两个值时，箭头左侧是请求帧数，右侧是实际帧数。</value>
+  </data>
+  <data name="Audio_AsioRender" xml:space="preserve">
+    <value>渲染 P99 / P99.9</value>
+  </data>
+  <data name="Audio_AsioOverruns" xml:space="preserve">
+    <value>渲染超时次数</value>
+  </data>
+  <data name="Audio_AsioKey" xml:space="preserve">
+    <value>按键到填充完成 P99</value>
+  </data>
+  <data name="Audio_AsioKeyHint" xml:space="preserve">
+    <value>按键处理 P99 {0:F2} ms，排队 P99 {1:F2} ms。统计最近 {2} 个含按键的音频块，不含硬件延迟。</value>
+  </data>
+  <data name="Audio_Buffer" xml:space="preserve">
+    <value>缓冲区</value>
+  </data>
+  <data name="Audio_ClearDevice" xml:space="preserve">
+    <value>清除设备</value>
+  </data>
+  <data name="Audio_Device" xml:space="preserve">
+    <value>音频设备</value>
+  </data>
+  <data name="Audio_DriverPanel" xml:space="preserve">
+    <value>驱动面板</value>
+  </data>
+  <data name="Audio_DriverType" xml:space="preserve">
+    <value>驱动类型</value>
+  </data>
+  <data name="Audio_EngineStatus" xml:space="preserve">
+    <value>引擎状态</value>
+  </data>
+  <data name="Audio_Exclusive" xml:space="preserve">
+    <value>独占</value>
+  </data>
+  <data name="Audio_ExclusiveMode" xml:space="preserve">
+    <value>独占模式</value>
+  </data>
+  <data name="Audio_ForceBufferSize" xml:space="preserve">
+    <value>强制缓冲区大小</value>
+  </data>
+  <data name="Audio_ForceBufferSizeDescription" xml:space="preserve">
+    <value>对于部分 ASIO 驱动，可在创建时手动指定缓冲区大小；但对大多数声卡驱动而言，此项无效。</value>
+  </data>
+  <data name="Audio_InfoBar_Message_AsioDetected" xml:space="preserve">
+    <value>检测到 ASIO 驱动，建议在驱动类型中选择“ASIO”。</value>
+  </data>
+  <data name="Audio_InfoBar_Message_AsioMissing" xml:space="preserve">
+    <value>未检测到 ASIO 驱动，建议使用 WASAPI 独占模式。</value>
+  </data>
+  <data name="Audio_InfoBar_Message_AsioReady" xml:space="preserve">
+    <value>低延迟系统已就绪。</value>
+  </data>
+  <data name="Audio_InfoBar_Message_DirectSound_AsioAvailable" xml:space="preserve">
+    <value>DirectSound 仅作为兼容模式，延迟较高。建议优先选择“ASIO”驱动。</value>
+  </data>
+  <data name="Audio_InfoBar_Message_DirectSound_WasapiAvailable" xml:space="preserve">
+    <value>DirectSound 仅作为兼容模式，延迟较高。建议优先选择“WASAPI”驱动。</value>
+  </data>
+  <data name="Audio_InfoBar_Message_WasapiExclusiveReady" xml:space="preserve">
+    <value>低延迟系统已就绪。若设备启动失败或出现爆音，请尝试调高“目标延迟”。</value>
+  </data>
+  <data name="Audio_InfoBar_Message_WasapiNonExclusive" xml:space="preserve">
+    <value>未启用独占模式，可能会导致较高的延迟。</value>
+  </data>
+  <data name="Audio_InfoBar_Title_Attention" xml:space="preserve">
+    <value>注意</value>
+  </data>
+  <data name="Audio_InfoBar_Title_Error" xml:space="preserve">
+    <value>错误</value>
+  </data>
+  <data name="Audio_InfoBar_Title_Ready" xml:space="preserve">
+    <value>就绪</value>
+  </data>
+  <data name="Audio_InfoBar_Title_Suggestion" xml:space="preserve">
+    <value>建议</value>
+  </data>
+  <data name="Audio_Latency" xml:space="preserve">
+    <value>延迟</value>
+  </data>
+  <data name="Audio_LatencyAndBuffer" xml:space="preserve">
+    <value>延迟与缓冲</value>
+  </data>
+  <data name="Audio_Limiter" xml:space="preserve">
+    <value>限制器</value>
+  </data>
+  <data name="Audio_LimiterDescription" xml:space="preserve">
+    <value>防止音效叠加导致削波失真。推荐使用“软限制”模式；追求原始动态可禁用。
+注意：“峰值”模式会增加 CPU 占用。</value>
+  </data>
+  <data name="Audio_LimiterType_Hard" xml:space="preserve">
+    <value>硬限制 (原始)</value>
+  </data>
+  <data name="Audio_LimiterType_Peak" xml:space="preserve">
+    <value>峰值 (品质)</value>
+  </data>
+  <data name="Audio_LimiterType_Off" xml:space="preserve">
+    <value>禁用</value>
+  </data>
+  <data name="Audio_LimiterType_Soft" xml:space="preserve">
+    <value>软限制 (模拟)</value>
+  </data>
+  <data name="Audio_NoDeviceSelected" xml:space="preserve">
+    <value>未选择设备。</value>
+  </data>
+  <data name="Audio_OutputDevice" xml:space="preserve">
+    <value>输出设备</value>
+  </data>
+  <data name="Audio_Processing" xml:space="preserve">
+    <value>音频处理</value>
+  </data>
+  <data name="Audio_ReloadDevice" xml:space="preserve">
+    <value>重载设备</value>
+  </data>
+  <data name="Audio_SampleRate" xml:space="preserve">
+    <value>采样率</value>
+  </data>
+  <data name="Audio_TargetLatency" xml:space="preserve">
+    <value>目标延迟</value>
+  </data>
+  <data name="BalanceMode_LinearStereoPan" xml:space="preserve">
+    <value>线性声像</value>
+  </data>
+  <data name="BalanceMode_ConstantPower" xml:space="preserve">
+    <value>等功率声像</value>
+  </data>
+  <data name="BalanceMode_ProMixFocus" xml:space="preserve">
+    <value>ProMix Focus</value>
+  </data>
+  <data name="BalanceMode_Off" xml:space="preserve">
+    <value>禁用</value>
+  </data>
+  <data name="Common_Cancel" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="Common_Discard" xml:space="preserve">
+    <value>丢弃</value>
+  </data>
+  <data name="Common_Done" xml:space="preserve">
+    <value>完成</value>
+  </data>
+  <data name="Common_GoToSettings" xml:space="preserve">
+    <value>前往设置</value>
+  </data>
+  <data name="Common_Later" xml:space="preserve">
+    <value>稍后</value>
+  </data>
+  <data name="Common_No" xml:space="preserve">
+    <value>否</value>
+  </data>
+  <data name="Common_Off" xml:space="preserve">
+    <value>关</value>
+  </data>
+  <data name="Common_OK" xml:space="preserve">
+    <value>确定</value>
+  </data>
+  <data name="Common_On" xml:space="preserve">
+    <value>开</value>
+  </data>
+  <data name="Common_Update" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="Common_Yes" xml:space="preserve">
+    <value>是</value>
+  </data>
+  <data name="Dashboard_Beatmap" xml:space="preserve">
+    <value>谱面</value>
+  </data>
+  <data name="Dashboard_EditBindings" xml:space="preserve">
+    <value>编辑绑定</value>
+  </data>
+  <data name="Dashboard_Keys" xml:space="preserve">
+    <value>按键</value>
+  </data>
+  <data name="Dashboard_PlayTime" xml:space="preserve">
+    <value>游玩时间</value>
+  </data>
+  <data name="Dashboard_Status" xml:space="preserve">
+    <value>状态</value>
+  </data>
+  <data name="Dashboard_SyncStatus" xml:space="preserve">
+    <value>同步状态</value>
+  </data>
+  <data name="Dashboard_Sync_All_Tooltip" xml:space="preserve">
+    <value>同步打击音效和音乐</value>
+  </data>
+  <data name="Dashboard_Sync_SFX" xml:space="preserve">
+    <value>SFX</value>
+  </data>
+  <data name="Dashboard_Sync_SFX_Tooltip" xml:space="preserve">
+    <value>仅同步打击音效</value>
+  </data>
+  <data name="Error_OSNotSupported" xml:space="preserve">
+    <value>不支持当前操作系统版本 {0}。需要 Windows Vista 或更高版本。</value>
+  </data>
+  <data name="KeyBinding_BindLeftMouse" xml:space="preserve">
+    <value>绑定鼠标左键</value>
+  </data>
+  <data name="KeyBinding_BindLeftMouseTooltip" xml:space="preserve">
+    <value>点击此处绑定鼠标左键</value>
+  </data>
+  <data name="KeyBinding_EditBindings" xml:space="preserve">
+    <value>编辑按键绑定</value>
+  </data>
+  <data name="KeyBinding_Message" xml:space="preserve">
+    <value>按下任意键以绑定...</value>
+  </data>
+  <data name="MainWindow_ClickToUpdate" xml:space="preserve">
+    <value>点击更新</value>
+  </data>
+  <data name="MainWindow_DeviceInitFailed_Title" xml:space="preserve">
+    <value>设备初始化失败</value>
+  </data>
+  <data name="MainWindow_ErrorReporting_Content" xml:space="preserve">
+    <value>是否发送日志和错误报告给开发者？
+您稍后可以在选项中更改。</value>
+  </data>
+  <data name="MainWindow_ErrorReporting_Title" xml:space="preserve">
+    <value>启用错误报告</value>
+  </data>
+  <data name="MainWindow_LoadSkins_Content" xml:space="preserve">
+    <value>您想从 osu! 文件夹加载皮肤吗？</value>
+  </data>
+  <data name="MainWindow_LoadSkins_Title" xml:space="preserve">
+    <value>加载皮肤</value>
+  </data>
+  <data name="MainWindow_RulesUpdated_Content" xml:space="preserve">
+    <value>最新的内存规则已下载并应用。</value>
+  </data>
+  <data name="MainWindow_RulesUpdated_Title" xml:space="preserve">
+    <value>规则已更新</value>
+  </data>
+  <data name="MainWindow_UpdateAvailable_Content" xml:space="preserve">
+    <value>更新 {0} 现已可用。</value>
+  </data>
+  <data name="MainWindow_UpdateAvailable_Title" xml:space="preserve">
+    <value>更新可用</value>
+  </data>
+  <data name="MainWindow_UpdateLatest_Content" xml:space="preserve">
+    <value>您正在使用最新版本。</value>
+  </data>
+  <data name="MainWindow_Updating_Title" xml:space="preserve">
+    <value>更新中</value>
+  </data>
+  <data name="Message_RestartRequired" xml:space="preserve">
+    <value>更改需要应用后生效</value>
+  </data>
+  <data name="Page_About" xml:space="preserve">
+    <value>关于</value>
+  </data>
+  <data name="Page_AudioEngine" xml:space="preserve">
+    <value>音频引擎</value>
+  </data>
+  <data name="Page_Dashboard" xml:space="preserve">
+    <value>主控台</value>
+  </data>
+  <data name="Page_Settings" xml:space="preserve">
+    <value>设置</value>
+  </data>
+  <data name="Page_SyncMode" xml:space="preserve">
+    <value>同步模式</value>
+  </data>
+  <data name="Plugin_Corrupted" xml:space="preserve">
+    <value>插件丢失</value>
+  </data>
+  <data name="Preset_AppliedContent" xml:space="preserve">
+    <value>已成功切换到：{0}</value>
+  </data>
+  <data name="Preset_AppliedTitle" xml:space="preserve">
+    <value>预设已激活</value>
+  </data>
+  <data name="Preset_Extreme" xml:space="preserve">
+    <value>极速响应</value>
+  </data>
+  <data name="Preset_ExtremeDescription" xml:space="preserve">
+    <value>最大化性能输出，实现极致低延迟，适合高性能需求场景。</value>
+  </data>
+  <data name="Preset_Fast" xml:space="preserve">
+    <value>高效轻量</value>
+  </data>
+  <data name="Preset_FastDescription" xml:space="preserve">
+    <value>标准资源占用，提供最佳听觉体验，适合大多数游玩场景。</value>
+  </data>
+  <data name="Preset_SelectionDescription" xml:space="preserve">
+    <value>请根据您的设备性能和使用需求选择合适的模式。</value>
+  </data>
+  <data name="Preset_SelectionTitle" xml:space="preserve">
+	  <value>选择预设</value>
+  </data>
+  <data name="Settings_About" xml:space="preserve">
+    <value>关于</value>
+  </data>
+  <data name="Settings_AllowMultipleInstances" xml:space="preserve">
+    <value>允许多开实例</value>
+  </data>
+  <data name="Settings_Apply" xml:space="preserve">
+    <value>应用设置</value>
+  </data>
+  <data name="Settings_CheckForUpdates" xml:space="preserve">
+    <value>检查更新</value>
+  </data>
+  <data name="Settings_CopyrightLine" xml:space="preserve">
+    <value>Copyright © 2022-2026 Milkitic (aka. yf_bmp).</value>
+  </data>
+  <data name="Settings_DebugConsole" xml:space="preserve">
+    <value>调试控制台</value>
+  </data>
+  <data name="Settings_EnableAvx512" xml:space="preserve">
+    <value>启用 AVX-512</value>
+  </data>
+  <data name="Settings_Environment" xml:space="preserve">
+    <value>环境</value>
+  </data>
+  <data name="Settings_ErrorReporting" xml:space="preserve">
+    <value>错误上报</value>
+  </data>
+  <data name="Settings_ExtendedVolume" xml:space="preserve">
+    <value>扩展音量</value>
+  </data>
+  <data name="Settings_ExtendedVolumeDescription" xml:space="preserve">
+    <value>允许音量最高 150%</value>
+  </data>
+  <data name="Settings_FollowSystem" xml:space="preserve">
+    <value>跟随系统</value>
+  </data>
+  <data name="Settings_General" xml:space="preserve">
+    <value>常规</value>
+  </data>
+  <data name="Settings_InputAndPerformance" xml:space="preserve">
+    <value>输入与性能</value>
+  </data>
+  <data name="Settings_Language" xml:space="preserve">
+    <value>语言</value>
+  </data>
+  <data name="Settings_LegacyModeDescription" xml:space="preserve">
+    <value>禁用同步，仅响应原始按键。用于测试目的。</value>
+  </data>
+  <data name="Settings_LegacyModeKeyOnly" xml:space="preserve">
+    <value>传统模式（仅按键）</value>
+  </data>
+  <data name="Settings_LicensedUnderMpl" xml:space="preserve">
+    <value>采用 MPL-2.0 许可</value>
+  </data>
+  <data name="Settings_NoUpdatesAvailable" xml:space="preserve">
+    <value>暂无可用更新。</value>
+  </data>
+  <data name="Settings_OsuFolderPath" xml:space="preserve">
+    <value>osu! 文件夹路径</value>
+  </data>
+  <data name="Settings_PerformanceBoost" xml:space="preserve">
+    <value>在音频处理中可获得额外的性能提升。</value>
+  </data>
+  <data name="Settings_PresetMode" xml:space="preserve">
+    <value>预设模式</value>
+  </data>
+  <data name="Settings_PresetModeDescription" xml:space="preserve">
+    <value>快速应用预设配置以适应不同的使用场景。</value>
+  </data>
+  <data name="Settings_RawInput" xml:space="preserve">
+    <value>原始输入</value>
+  </data>
+  <data name="Settings_RawInputDescription" xml:space="preserve">
+    <value>触发点击时将获得更好的性能。如遇到兼容性问题，请关闭该选项以使用低级键盘钩子（WH_KEYBOARD_LL）。</value>
+  </data>
+  <data name="Settings_SelectOsuFolder_Title" xml:space="preserve">
+    <value>选择 osu! 文件夹</value>
+  </data>
+  <data name="Settings_Theme" xml:space="preserve">
+    <value>主题</value>
+  </data>
+  <data name="Settings_Theme_Dark" xml:space="preserve">
+    <value>深色</value>
+  </data>
+  <data name="Settings_Theme_Light" xml:space="preserve">
+    <value>浅色</value>
+  </data>
+  <data name="Settings_UpdateAvailablePrefix" xml:space="preserve">
+    <value>有可用更新：v</value>
+  </data>
+  <data name="Settings_Updates" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="Sync_AdvancedSettings" xml:space="preserve">
+    <value>高级设置</value>
+  </data>
+  <data name="Sync_AudioField" xml:space="preserve">
+    <value>音频声场</value>
+  </data>
+  <data name="Sync_AudioFilters" xml:space="preserve">
+    <value>音频过滤器</value>
+  </data>
+  <data name="Sync_AutoLoadSkins" xml:space="preserve">
+    <value>自动从 osu! 加载皮肤</value>
+  </data>
+  <data name="Sync_BalanceMode" xml:space="preserve">
+    <value>平衡模式</value>
+  </data>
+  <data name="Sync_BalanceModeDescription" xml:space="preserve">
+    <value>选择立体声声像算法。等功率与线性立体声像为标准算法；ProMix Focus 是 KeyASIO 保留中央内容的自定义声场效果。</value>
+  </data>
+  <data name="Sync_DisableComboBreak" xml:space="preserve">
+    <value>禁用断连音效</value>
+  </data>
+  <data name="Sync_DisableMapHitsounds" xml:space="preserve">
+    <value>禁用谱面打击音</value>
+  </data>
+  <data name="Sync_DisableSliderTicks" xml:space="preserve">
+    <value>禁用滑条点音</value>
+  </data>
+  <data name="Sync_DisableStoryboard" xml:space="preserve">
+    <value>禁用故事板</value>
+  </data>
+  <data name="Sync_ForceNightcore" xml:space="preserve">
+    <value>强制 Nightcore 节拍</value>
+  </data>
+  <data name="Sync_GeneralScanInterval" xml:space="preserve">
+    <value>常规扫描间隔 (ms)</value>
+  </data>
+  <data name="Sync_GeneralScanIntervalDescription" xml:space="preserve">
+    <value>数值越低，常规字段更新越及时。增加此值可降低 CPU 占用。</value>
+  </data>
+  <data name="Sync_IgnoreVolumeChanges" xml:space="preserve">
+    <value>忽略音量变化</value>
+  </data>
+  <data name="Sync_MusicControl" xml:space="preserve">
+    <value>音乐控制</value>
+  </data>
+  <data name="Sync_SelectedSkin" xml:space="preserve">
+    <value>当前皮肤</value>
+  </data>
+  <data name="Sync_SkinDescription" xml:space="preserve">
+    <value>资源从本地安装目录加载。</value>
+  </data>
+  <data name="Sync_SkinResources" xml:space="preserve">
+    <value>皮肤资源</value>
+  </data>
+  <data name="Sync_SliderTailBehavior" xml:space="preserve">
+    <value>滑条尾音行为</value>
+  </data>
+  <data name="Sync_StereoWidth" xml:space="preserve">
+    <value>声像偏移强度</value>
+  </data>
+  <data name="Sync_TimingScanInterval" xml:space="preserve">
+    <value>时间扫描间隔 (ms)</value>
+  </data>
+  <data name="Sync_TimingScanIntervalDescription" xml:space="preserve">
+    <value>数值越低，时间字段更新越及时。如果出现音频卡顿，请增加此值。</value>
+  </data>
+  <data name="Sync_RtssMonitoring" xml:space="preserve">
+    <value>RTSS 监控</value>
+  </data>
+  <data name="Sync_RtssMonitoringDescription" xml:space="preserve">
+    <value>通过 RTSS (Rivatuner Statistics Server) 实时显示调试数据。</value>
+  </data>
+  <data name="Sync_WidthNarrow" xml:space="preserve">
+    <value>轻微</value>
+  </data>
+  <data name="Sync_WidthNormal" xml:space="preserve">
+    <value>正常</value>
+  </data>
+  <data name="Sync_WidthWide" xml:space="preserve">
+    <value>强烈</value>
+  </data>
+  <data name="TrayIcon_Exit" xml:space="preserve">
+    <value>退出</value>
+  </data>
+  <data name="TrayIcon_OpenAsioPanel" xml:space="preserve">
+    <value>打开 ASIO 设置</value>
+  </data>
+  <data name="TrayIcon_OpenDashboard" xml:space="preserve">
+    <value>打开主控台</value>
+  </data>
+  <data name="Volume_Effect" xml:space="preserve">
+    <value>音效</value>
+  </data>
+  <data name="Volume_Master" xml:space="preserve">
+    <value>主音量</value>
+  </data>
+  <data name="Volume_Music" xml:space="preserve">
+    <value>音乐</value>
+  </data>
+  <data name="Volume_Title" xml:space="preserve">
+    <value>音量控制</value>
+  </data>
+  <data name="Wizard_ApplyAndTest" xml:space="preserve">
+    <value>应用并测试</value>
+  </data>
+  <data name="Wizard_BackToConfig" xml:space="preserve">
+    <value>返回配置</value>
+  </data>
+  <data name="Wizard_BackToSelection" xml:space="preserve">
+    <value>返回选择</value>
+  </data>
+  <data name="Wizard_Config_Device" xml:space="preserve">
+    <value>输出设备</value>
+  </data>
+  <data name="Wizard_Config_Driver" xml:space="preserve">
+    <value>驱动类型</value>
+  </data>
+  <data name="Wizard_Config_Title" xml:space="preserve">
+    <value>音频配置</value>
+  </data>
+  <data name="Wizard_Finish" xml:space="preserve">
+    <value>完成配置</value>
+  </data>
+  <data name="Wizard_Mode_Hardware" xml:space="preserve">
+    <value>硬件混音 (多路输出)</value>
+  </data>
+  <data name="Wizard_Mode_Hardware_Desc" xml:space="preserve">
+    <value>我有独立声卡或调音台，可以让 osu! 和 KeyASIO 分别输出。</value>
+  </data>
+  <data name="Wizard_Mode_Software" xml:space="preserve">
+    <value>软件混音 (ProMix)</value>
+  </data>
+  <data name="Wizard_Mode_Software_Desc" xml:space="preserve">
+    <value>我使用普通耳机/音响。让 KeyASIO 处理混音。</value>
+  </data>
+  <data name="Wizard_Mode_Title" xml:space="preserve">
+    <value>选择运行模式</value>
+  </data>
+  <data name="Wizard_Next" xml:space="preserve">
+    <value>下一步</value>
+  </data>
+  <data name="Wizard_Previous" xml:space="preserve">
+    <value>上一步</value>
+  </data>
+  <data name="Wizard_Privacy_CheckUpdates" xml:space="preserve">
+    <value>自动检查更新</value>
+  </data>
+  <data name="Wizard_Privacy_CrashReport" xml:space="preserve">
+    <value>发送匿名崩溃报告</value>
+  </data>
+  <data name="Wizard_Privacy_Title" xml:space="preserve">
+    <value>隐私与更新</value>
+  </data>
+  <data name="Wizard_Retry" xml:space="preserve">
+    <value>重试</value>
+  </data>
+  <data name="Wizard_Skip" xml:space="preserve">
+    <value>跳过</value>
+  </data>
+  <data name="Wizard_Start" xml:space="preserve">
+    <value>开始配置</value>
+  </data>
+  <data name="Wizard_Test_KeySound" xml:space="preserve">
+    <value>测试按键音</value>
+  </data>
+  <data name="Wizard_Test_Music" xml:space="preserve">
+    <value>测试音乐</value>
+  </data>
+  <data name="Wizard_Test_Title" xml:space="preserve">
+    <value>音频测试</value>
+  </data>
+  <data name="Wizard_Title" xml:space="preserve">
+    <value>初次配置向导</value>
+  </data>
+  <data name="Wizard_VirtualDriver_Detected" xml:space="preserve">
+    <value>已检测到虚拟驱动</value>
+  </data>
+  <data name="Wizard_VirtualDriver_Install" xml:space="preserve">
+    <value>安装虚拟驱动</value>
+  </data>
+  <data name="Wizard_Welcome_Feature1" xml:space="preserve">
+    <value>极致低延迟
+(ASIO / WASAPI 独占支持)</value>
+  </data>
+  <data name="Wizard_Welcome_Feature2" xml:space="preserve">
+    <value>自动同步
+(osu! 数据同步运行)</value>
+  </data>
+  <data name="Wizard_Welcome_Feature3" xml:space="preserve">
+    <value>高级混音
+(个性化 DSP 处理)</value>
+  </data>
+  <data name="Wizard_Welcome_Subtitle" xml:space="preserve">
+    <value>专为 osu! 玩家打造的 ASIO/WASAPI 独占音频中间件，探寻低延迟极限。</value>
+  </data>
+  <data name="Wizard_Welcome_Title" xml:space="preserve">
+    <value>欢迎使用 KeyASIO</value>
+  </data>
+  <data name="Settings_UpdateChannel" xml:space="preserve">
+    <value>更新通道</value>
+  </data>
+  <data name="UpdateChannel_Stable" xml:space="preserve">
+    <value>稳定版</value>
+  </data>
+  <data name="UpdateChannel_Beta" xml:space="preserve">
+    <value>测试版 (Beta)</value>
+  </data>
+  <data name="UpdateChannel_Alpha" xml:space="preserve">
+    <value>开发版 (Alpha)</value>
+  </data>
+  <data name="Wizard_SubTitle" xml:space="preserve">
+    <value>只需几个步骤，即可完成 KeyASIO 配置。</value>
+  </data>
+</root>

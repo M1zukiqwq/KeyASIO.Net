@@ -1,0 +1,121 @@
+﻿<UserControl
+  x:Class="KeyAsio.Views.Dialogs.KeyEditorDialogView"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:converters="using:KeyAsio.Converters"
+  xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+  xmlns:lang="clr-namespace:KeyAsio.Lang"
+  xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:suki="https://github.com/kikipoulet/SukiUI"
+  xmlns:vm="using:KeyAsio.ViewModels"
+  d:DesignHeight="300"
+  d:DesignWidth="500"
+  x:DataType="vm:KeyEditorDialogViewModel"
+  mc:Ignorable="d">
+
+  <UserControl.Resources>
+    <converters:HookKeyToDisplayConverter x:Key="HookKeyToDisplayConverter" />
+  </UserControl.Resources>
+
+  <UserControl.Styles>
+    <Style Selector="Border.FlashBorder">
+      <Setter Property="Background" Value="{DynamicResource SukiText}" />
+      <Setter Property="Opacity" Value="0" />
+      <!--<Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.5" />
+        </Transitions>
+      </Setter>-->
+    </Style>
+    <Style Selector="Border.FlashBorder.active">
+      <Setter Property="Opacity" Value="0.6" />
+      <!--<Setter Property="Transitions">
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.0" />
+        </Transitions>
+      </Setter>-->
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,*,Auto" RowSpacing="20">
+    <TextBlock
+      Classes="h5"
+      Opacity="0.6"
+      Text="{Binding Message}"
+      TextWrapping="Wrap" />
+
+    <ScrollViewer
+      Grid.Row="1"
+      HorizontalScrollBarVisibility="Disabled"
+      VerticalScrollBarVisibility="Auto">
+      <ItemsControl ItemsSource="{Binding DisplayKeys}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <WrapPanel
+              Width="500"
+              ClipToBounds="False"
+              Orientation="Horizontal" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <Canvas
+              Width="50"
+              Height="50"
+              Margin="0,0,10,10">
+              <suki:GlassCard
+                Canvas.Top="8"
+                Width="42"
+                Height="42"
+                Padding="0"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                CornerRadius="8">
+                <Panel>
+                  <ContentControl
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Content="{Binding Key, Converter={StaticResource HookKeyToDisplayConverter}}"
+                    FontSize="16"
+                    FontWeight="Bold" />
+                  <Border
+                    Classes="FlashBorder"
+                    Classes.active="{Binding IsActive}"
+                    CornerRadius="8"
+                    IsHitTestVisible="False" />
+                </Panel>
+              </suki:GlassCard>
+
+              <Button
+                Canvas.Top="0"
+                Canvas.Right="0"
+                Width="20"
+                Height="20"
+                Margin="0,0,0,0"
+                Padding="0"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                Classes="Danger"
+                Command="{Binding $parent[UserControl].((vm:KeyEditorDialogViewModel)DataContext).RemoveKeyCommand}"
+                CommandParameter="{Binding}"
+                CornerRadius="10">
+                <materialIcons:MaterialIcon
+                  Width="12"
+                  Height="12"
+                  Kind="Close" />
+              </Button>
+            </Canvas>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+
+    <Button
+      Grid.Row="2"
+      HorizontalAlignment="Stretch"
+      Command="{Binding BindMouseLeftCommand}"
+      Content="{I18N {x:Static lang:SRKeys.KeyBinding_BindLeftMouse}}"
+      ToolTip.Tip="{I18N {x:Static lang:SRKeys.KeyBinding_BindLeftMouseTooltip}}" />
+  </Grid>
+</UserControl>
