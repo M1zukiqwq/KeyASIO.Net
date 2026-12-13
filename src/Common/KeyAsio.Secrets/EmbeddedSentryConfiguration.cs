@@ -13,7 +13,10 @@
 
     public static void Configure(SentryOptions options)
     {
-        options.Dsn = Secrets.Dsn;
+        // Local/fork Release builds ship with placeholder "mock-dsn"; leave Dsn empty to disable Sentry instead of throwing UriFormatException.
+        options.Dsn = Uri.TryCreate(Secrets.Dsn, UriKind.Absolute, out _)
+            ? Secrets.Dsn
+            : string.Empty;
 #if !RELEASE
         options.Debug = true;
         options.Environment = "debug";
