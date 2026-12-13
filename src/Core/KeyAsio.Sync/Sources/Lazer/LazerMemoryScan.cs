@@ -1,0 +1,319 @@
+using System.Diagnostics;
+using KeyAsio.Core.Memory;
+using KeyAsio.Core.Memory.Utils;
+using KeyAsio.Plugins.Contracts.Sync;
+using Microsoft.Extensions.Logging;
+
+namespace KeyAsio.Sync.Sources.Lazer;
+
+/// <summary>
+/// Background non-invasive memory scanner for 64-bit osu!lazer.
+/// Runs one-time passive CoreCLR metadata bootstrap on process attach, then polls via pure 64-bit ReadProcessMemory
+/// at <see cref="_timingInterval"/> (~500Hz during gameplay) and <see cref="_generalInterval"/> (~20Hz for screen/mod/beatmap/skin metadata).
+/// </summary>
+public sealed class LazerMemoryScan : IDisposable
+{
+    private readonly ILogger<LazerMemoryScan> _logger;
+
+    private CancellationTokenSource? _cts;
+    private Task? _workerTask;
+    private Process? _process;
+    private LazerMemoryReader? _reader;
+    private volatile bool _processExited;
+
+    private int _generalInterval = 50;
+    private int _timingInterval = 2;
+
+    private string? _lastExeDir;
+    private string? _lastDataDir;
+    private Guid _lastSkinId;
+
+    public bool IsRunning => _cts != null && !_cts.IsCancellationRequested;
+    public bool IsConnected { get; private set; }
+    public string? ExecutableDirectory { get; private set; }
+    public string? DataDirectory { get; private set; }
+    public Guid CurrentSkinId { get; private set; }
+
+    internal event Action<bool>? ConnectionChanged;
+    internal event Action<int, LazerLiveState>? StateUpdated;
+    public event Action<string?, string?>? EnvironmentChanged;
+    public event Action<Guid>? CurrentSkinIdChanged;
+
+    public LazerMemoryScan(ILogger<LazerMemoryScan> logger)
+    {
+        _logger = logger;
+    }
+
+    public void ConfigureIntervals(int generalIntervalMs, int timingIntervalMs)
+    {
+        _generalInterval = Math.Max(10, generalIntervalMs);
+        _timingInterval = Math.Max(1, timingIntervalMs);
+    }
+
+    public void Start()
+    {
+        if (IsRunning) return;
+
+        _cts = new CancellationTokenSource();
+        var token = _cts.Token;
+        _workerTask = Task.Factory.StartNew(
+            () => RunLoop(token),
+            token,
+            TaskCreationOptions.LongRunning,
+            TaskScheduler.Default);
+    }
+
+    public async Task StopAsync()
+    {
+        if (_cts == null) return;
+
+        _cts.Cancel();
+        if (_workerTask != null)
+        {
+            try
+            {
+                await _workerTask.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Error while stopping osu!lazer memory scan.");
+            }
+        }
+
+        _cts.Dispose();
+        _cts = null;
+        _workerTask = null;
+        CleanupConnection();
+    }
+
+    private void RunLoop(CancellationToken token)
+    {
+        using var highPrecisionTimerScope = new HighPrecisionTimerScope();
+
+        var sw = Stopwatch.StartNew();
+        long nextGeneralScan = 0;
+        long nextTimingScan = 0;
+
+        while (!token.IsCancellationRequested)
+        {
+            if (!EnsureConnected(token))
+            {
+                WaitInterruptible(1000, token);
+                nextGeneralScan = 0;
+                nextTimingScan = 0;
+                continue;
+            }
+
+            long now = sw.ElapsedMilliseconds;
+            bool didWork = false;
+            var reader = _reader!;
+            int pid = _process!.Id;
+
+            if (now >= nextGeneralScan)
+            {
+                if (!reader.ReadGeneralTick(token))
+                {
+                    _logger.LogInformation("Lost osu!lazer OsuGameDesktop anchor; reconnecting.");
+                    CleanupConnection();
+                    WaitInterruptible(500, token);
+                    continue;
+                }
+
+                PublishEnvironmentAndSkinChanges(reader.State);
+                nextGeneralScan = now + _generalInterval;
+                didWork = true;
+            }
+
+            bool isPlaying = reader.State.Status == OsuMemoryStatus.Playing;
+            int effectiveTimingInterval = isPlaying ? _timingInterval : Math.Max(20, _generalInterval);
+
+            if (now >= nextTimingScan)
+            {
+                if (!reader.ReadTimingTick(token))
+                {
+                    _logger.LogInformation("osu!lazer timing read failed; reconnecting.");
+                    CleanupConnection();
+                    WaitInterruptible(500, token);
+                    continue;
+                }
+
+                StateUpdated?.Invoke(pid, reader.State);
+                nextTimingScan = now + effectiveTimingInterval;
+                didWork = true;
+            }
+
+            if (!didWork)
+            {
+                Thread.Sleep(1);
+            }
+        }
+
+        CleanupConnection();
+    }
+
+    private bool EnsureConnected(CancellationToken token)
+    {
+        if (_process != null && _reader != null && !_processExited && !_process.HasExited)
+            return true;
+
+        CleanupConnection();
+
+        var proc = OsuProcessFilter.FindRunningLazerProcess(out var exeDir);
+        if (proc == null)
+            return false;
+
+        try
+        {
+            // Give a freshly launched osu!lazer process time to finish constructing OsuGameDesktop & ScreenStack.
+            try
+            {
+                var uptime = DateTime.Now - proc.StartTime;
+                if (uptime.TotalSeconds < 5)
+                {
+                    _logger.LogInformation(
+                        "Detected newly launched osu!lazer (PID={Pid}, uptime {Uptime:F1}s); waiting for game initialization...",
+                        proc.Id, uptime.TotalSeconds);
+                    WaitInterruptible(3000, token);
+                    if (token.IsCancellationRequested || proc.HasExited)
+                    {
+                        proc.Dispose();
+                        return false;
+                    }
+                }
+            }
+            catch
+            {
+                // Ignore StartTime access issues.
+            }
+
+            var (schema, anchor, elapsed) = LazerBootstrapper.Bootstrap(proc.Id, token);
+            var reader = new LazerMemoryReader(proc.Id, schema, anchor);
+
+            // Seed initial state synchronously before exposing connection so the first snapshot is complete.
+            if (!reader.ReadGeneralTick(token) || !reader.ReadTimingTick(token))
+            {
+                reader.Dispose();
+                proc.Dispose();
+                return false;
+            }
+
+            proc.EnableRaisingEvents = true;
+            proc.Exited += OnProcessExited;
+            _processExited = false;
+
+            _process = proc;
+            _reader = reader;
+            ExecutableDirectory = exeDir;
+            DataDirectory = reader.State.LazerDataDir;
+
+            _logger.LogInformation(
+                "Attached to osu!lazer non-invasively (PID={Pid}, bootstrap={ElapsedMs:F1}ms, screens={Screens}, mods={Mods}, dataDir={DataDir}).",
+                proc.Id, elapsed.TotalMilliseconds, schema.ScreensByMT.Count, schema.ModsByMT.Count, DataDirectory);
+
+            StateUpdated?.Invoke(proc.Id, reader.State);
+            IsConnected = true;
+            ConnectionChanged?.Invoke(true);
+            PublishEnvironmentAndSkinChanges(reader.State);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            proc.Dispose();
+            return false;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "osu!lazer metadata bootstrap not ready yet (PID={Pid}); will retry.", proc.Id);
+            proc.Dispose();
+            return false;
+        }
+    }
+
+    private void PublishEnvironmentAndSkinChanges(LazerLiveState state)
+    {
+        var exeDir = ExecutableDirectory;
+        var dataDir = state.LazerDataDir;
+        if (!string.Equals(exeDir, _lastExeDir, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(dataDir, _lastDataDir, StringComparison.OrdinalIgnoreCase))
+        {
+            _lastExeDir = exeDir;
+            _lastDataDir = dataDir;
+            DataDirectory = dataDir;
+            EnvironmentChanged?.Invoke(exeDir, dataDir);
+        }
+
+        if (state.CurrentSkinId != Guid.Empty && state.CurrentSkinId != _lastSkinId)
+        {
+            _lastSkinId = state.CurrentSkinId;
+            CurrentSkinId = state.CurrentSkinId;
+            CurrentSkinIdChanged?.Invoke(state.CurrentSkinId);
+        }
+    }
+
+    private void OnProcessExited(object? sender, EventArgs e)
+    {
+        _processExited = true;
+    }
+
+    private void CleanupConnection()
+    {
+        bool wasConnected = IsConnected;
+
+        if (_reader != null)
+        {
+            _reader.Dispose();
+            _reader = null;
+        }
+
+        if (_process != null)
+        {
+            try
+            {
+                _process.Exited -= OnProcessExited;
+            }
+            catch
+            {
+            }
+
+            _process.Dispose();
+            _process = null;
+        }
+
+        _processExited = false;
+        ExecutableDirectory = null;
+        DataDirectory = null;
+        CurrentSkinId = Guid.Empty;
+        _lastExeDir = null;
+        _lastDataDir = null;
+        _lastSkinId = Guid.Empty;
+
+        if (wasConnected)
+        {
+            IsConnected = false;
+            ConnectionChanged?.Invoke(false);
+            _logger.LogInformation("Detached from osu!lazer process.");
+        }
+    }
+
+    private static void WaitInterruptible(int milliseconds, CancellationToken token)
+    {
+        try
+        {
+            token.WaitHandle.WaitOne(milliseconds);
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
+
+    public void Dispose()
+    {
+        _cts?.Cancel();
+        CleanupConnection();
+        _cts?.Dispose();
+        _cts = null;
+    }
+}

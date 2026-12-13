@@ -128,6 +128,7 @@ public sealed class GameSyncSourceCoordinator
             _syncSessionContext.ProcessId = snapshot.ProcessId;
             _syncSessionContext.Username = snapshot.Username;
             _syncSessionContext.PlayMods = snapshot.PlayMods;
+            _syncSessionContext.SetPlaybackRate(snapshot.PlaybackRate, snapshot.AdjustPitch);
             _syncSessionContext.IsReplay = snapshot.IsReplay;
             _syncSessionContext.Score = snapshot.Score;
             _syncSessionContext.Statistics = snapshot.Statistics;
@@ -137,6 +138,7 @@ public sealed class GameSyncSourceCoordinator
             _syncSessionContext.BeatmapOffset = snapshot.BeatmapOffset;
             _syncSessionContext.BaseMemoryTime = snapshot.PlayTime;
             _syncSessionContext.OsuStatus = snapshot.Status;
+            _syncSessionContext.ExplicitAudioPaused = snapshot.ExplicitAudioPaused;
             _syncSessionContext.Combo = snapshot.Combo;
         }
         catch (Exception ex)

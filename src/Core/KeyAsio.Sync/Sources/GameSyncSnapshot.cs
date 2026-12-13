@@ -18,6 +18,9 @@ public sealed class GameSyncSnapshot
     public int ProcessId { get; set; }
     public string? Username { get; set; }
     public Mods PlayMods { get; set; }
+    public double? PlaybackRate { get; set; }
+    public bool? AdjustPitch { get; set; }
+    public bool? ExplicitAudioPaused { get; set; }
     public bool IsReplay { get; set; }
     public int Score { get; set; }
     public int Combo { get; set; }
@@ -43,6 +46,9 @@ public sealed class GameSyncSnapshot
         ProcessId = ProcessId,
         Username = Username,
         PlayMods = PlayMods,
+        PlaybackRate = PlaybackRate,
+        AdjustPitch = AdjustPitch,
+        ExplicitAudioPaused = ExplicitAudioPaused,
         IsReplay = IsReplay,
         Score = Score,
         Combo = Combo,
@@ -65,6 +71,9 @@ public sealed class GameSyncSnapshot
         ProcessId = 0;
         Username = null;
         PlayMods = default;
+        PlaybackRate = null;
+        AdjustPitch = null;
+        ExplicitAudioPaused = null;
         IsReplay = false;
         Score = 0;
         Combo = 0;

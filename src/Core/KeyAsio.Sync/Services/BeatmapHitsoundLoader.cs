@@ -98,26 +98,31 @@ public class BeatmapHitsoundLoader
         _gameplayAudioService.PrecacheHitsoundsRangeInBackground(0, int.MaxValue, _playbackList);
     }
 
-    public void ResetNodes(IHitsoundSequencer hitsoundSequencer, int playTime)
+    public void ResetNodes(IHitsoundSequencer hitsoundSequencer, int playTime, double playbackRate = 1.0)
     {
         hitsoundSequencer.SeekTo(playTime);
-        CacheWindow(playTime);
+        CacheWindow(playTime, playbackRate);
     }
 
-    public void AdvanceCachingWindow(int newMs)
+    public void AdvanceCachingWindow(int newMs, double playbackRate = 1.0)
     {
         if (newMs >= _nextCachingTime || _cacheVersion != _gameplayAudioService.CacheVersion)
-            CacheWindow(newMs);
+            CacheWindow(newMs, playbackRate);
     }
 
-    private void CacheWindow(int playTime)
+    private void CacheWindow(int playTime, double playbackRate)
     {
+        var scale = Math.Max(1.0, double.IsFinite(playbackRate) ? playbackRate : 1.0);
+        var lookBehind = (int)Math.Ceiling(LookBehindMs * scale);
+        var window = (int)Math.Ceiling(CacheWindowMs * scale);
+        var step = (int)Math.Ceiling(CacheStepMs * scale);
+
         // Include late hits still in the judgement window. Jump straight to the new position on intro skips.
-        var start = playTime - LookBehindMs;
+        var start = playTime - lookBehind;
         var anchor = Math.Max(0, playTime);
         _cacheVersion = _gameplayAudioService.CacheVersion;
-        _gameplayAudioService.PrecacheHitsoundsRangeInBackground(start, anchor + CacheWindowMs, _keyList);
-        _gameplayAudioService.PrecacheHitsoundsRangeInBackground(start, anchor + CacheWindowMs, _playbackList);
-        _nextCachingTime = anchor + CacheStepMs;
+        _gameplayAudioService.PrecacheHitsoundsRangeInBackground(start, anchor + window, _keyList);
+        _gameplayAudioService.PrecacheHitsoundsRangeInBackground(start, anchor + window, _playbackList);
+        _nextCachingTime = anchor + step;
     }
 }

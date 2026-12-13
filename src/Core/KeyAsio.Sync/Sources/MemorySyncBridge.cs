@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Text;
 using KeyAsio.Common;
 using KeyAsio.Configuration;
+using KeyAsio.Sync.Sources.Lazer;
 using Microsoft.Extensions.Logging;
 
 namespace KeyAsio.Sync.Sources;
@@ -10,7 +11,7 @@ public class MemorySyncBridge
 {
     private readonly GameSyncSourceCoordinator _sourceCoordinator;
     private readonly StableMemoryGameSyncSource _stableSource;
-    private readonly LazerIpcBridge _lazerIpcBridge;
+    private readonly LazerMemoryGameSyncSource _lazerSource;
     private readonly SyncSessionContext _syncSessionContext;
     private readonly AppSettings _appSettings;
     private readonly ILogger<MemorySyncBridge> _logger;
@@ -21,14 +22,14 @@ public class MemorySyncBridge
     public MemorySyncBridge(
         GameSyncSourceCoordinator sourceCoordinator,
         StableMemoryGameSyncSource stableSource,
-        LazerIpcBridge lazerIpcBridge,
+        LazerMemoryGameSyncSource lazerSource,
         SyncSessionContext syncSessionContext,
         AppSettings appSettings,
         ILogger<MemorySyncBridge> logger)
     {
         _sourceCoordinator = sourceCoordinator;
         _stableSource = stableSource;
-        _lazerIpcBridge = lazerIpcBridge;
+        _lazerSource = lazerSource;
         _syncSessionContext = syncSessionContext;
         _appSettings = appSettings;
         _logger = logger;
@@ -41,9 +42,9 @@ public class MemorySyncBridge
 
         _appSettings.Sync.Scanning.PropertyChanged += OnScanningSettingsChanged;
         _appSettings.Sync.PropertyChanged += OnSyncSettingsChanged;
-        _lazerIpcBridge.ChannelConnectionChanged += OnLazerIpcChannelConnectionChanged;
+        _lazerSource.AvailabilityChanged += OnLazerSourceAvailabilityChanged;
 
-        ConfigureStableSourceIntervals();
+        ConfigureSourceIntervals();
 
         _logger.LogInformation("Initial EnableSync state: {State}", _appSettings.Sync.EnableSync);
         _logger.LogInformation("Initial EnableMixSync state: {State}", _appSettings.Sync.EnableMixSync);
@@ -59,21 +60,23 @@ public class MemorySyncBridge
         if (e.PropertyName is nameof(AppSettingsSyncScanning.GeneralScanInterval)
             or nameof(AppSettingsSyncScanning.TimingScanInterval))
         {
-            ConfigureStableSourceIntervals();
+            ConfigureSourceIntervals();
         }
     }
 
-    private void ConfigureStableSourceIntervals()
+    private void ConfigureSourceIntervals()
     {
-        _stableSource.ConfigureIntervals(_appSettings.Sync.Scanning.GeneralScanInterval,
-            _appSettings.Sync.Scanning.TimingScanInterval);
+        var general = _appSettings.Sync.Scanning.GeneralScanInterval;
+        var timing = _appSettings.Sync.Scanning.TimingScanInterval;
+        _stableSource.ConfigureIntervals(general, timing);
+        _lazerSource.ConfigureIntervals(general, timing);
     }
 
-    private void OnLazerIpcChannelConnectionChanged(LazerIpcChannel channel, bool oldValue, bool newValue)
+    private void OnLazerSourceAvailabilityChanged(IGameSyncSource source, bool isAvailable)
     {
         if (_isStopping) return;
 
-        _stableSource.SetMemoryScanSuppressed(_lazerIpcBridge.IsAnyChannelConnected);
+        _stableSource.SetMemoryScanSuppressed(isAvailable);
     }
 
     private void OnSyncSettingsChanged(object? sender, PropertyChangedEventArgs e)
@@ -111,7 +114,7 @@ public class MemorySyncBridge
             _logger.LogWarning(ex, "Failed to decode PlayerBase64 string.");
         }
 
-        ConfigureStableSourceIntervals();
+        ConfigureSourceIntervals();
         _sourceCoordinator.Start();
         _isRunning = true;
     }

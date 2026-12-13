@@ -5,6 +5,7 @@
     <Assembly Name="NAudio.Vorbis" Dynamic="Required All" />
     <Assembly Name="NAudio.Wasapi" Dynamic="Required All" />
     <Assembly Name="NAudio.WinMM" Dynamic="Required All" />
+    <Assembly Name="Microsoft.Diagnostics.Runtime" Dynamic="Required All" />
     <Assembly Name="Octokit" Dynamic="Required All" />
   </Application>
 </Directives>

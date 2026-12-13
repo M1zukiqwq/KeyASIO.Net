@@ -1,13 +1,14 @@
 using System.Diagnostics;
 using System.Runtime.Versioning;
+using KeyAsio.Core.Memory;
 using Microsoft.Win32;
 
 namespace KeyAsio.Application.Utils;
 
 public static class OsuLocator
 {
-    public const string LazerExeName = "osu!";
-    public const string LazerProcessName = "osu!";
+    public const string LazerExeName = OsuProcessFilter.OsuProcessName;
+    public const string LazerProcessName = OsuProcessFilter.OsuProcessName;
 
     [SupportedOSPlatform("windows")]
     public static string? FindFromRegistry()
@@ -21,9 +22,12 @@ public static class OsuLocator
         return Directory.Exists(dir) ? dir : null;
     }
 
+    /// <summary>
+    /// Finds the executable directory of a running 32-bit osu!stable process.
+    /// </summary>
     public static string? FindFromRunningProcess(Process[]? processes = null)
     {
-        processes ??= Process.GetProcessesByName("osu!");
+        processes ??= Process.GetProcessesByName(OsuProcessFilter.OsuProcessName);
         string? result = null;
 
         foreach (var proc in processes)
@@ -31,30 +35,14 @@ public static class OsuLocator
             try
             {
                 if (result != null) continue;
+                if (!OsuProcessFilter.IsStableProcess(proc, out var fileName) || string.IsNullOrEmpty(fileName))
+                    continue;
 
-                if (proc.HasExited) continue;
-                if (proc.MainModule is not { } module) continue;
-
-                var fileName = module.FileName;
-                if (string.IsNullOrEmpty(fileName)) continue;
-
-                var fileVersionInfo = FileVersionInfo.GetVersionInfo(fileName);
-                if (fileVersionInfo.CompanyName == "ppy")
+                var detectedPath = Path.GetDirectoryName(Path.GetFullPath(fileName));
+                if (Directory.Exists(detectedPath))
                 {
-                    var detectedPath = Path.GetDirectoryName(Path.GetFullPath(fileName));
-                    if (Directory.Exists(detectedPath))
-                    {
-                        result = detectedPath;
-                    }
+                    result = detectedPath;
                 }
-                else if (fileVersionInfo.CompanyName == "ppy Pty Ltd")
-                {
-                    // lazer wip
-                }
-            }
-            catch (System.ComponentModel.Win32Exception)
-            {
-                // Ignore access denied
             }
             finally
             {
@@ -66,8 +54,7 @@ public static class OsuLocator
     }
 
     /// <summary>
-    /// Find the executable directory of a running osu!lazer process.
-    /// Returns null if lazer is not running or the directory cannot be determined.
+    /// Finds the executable directory of a running 64-bit osu!lazer process.
     /// </summary>
     public static string? FindLazerExeDirectoryFromRunningProcess(Process[]? processes = null)
     {
@@ -79,25 +66,14 @@ public static class OsuLocator
             try
             {
                 if (result != null) continue;
-                if (proc.HasExited) continue;
-                if (proc.MainModule is not { } module) continue;
+                if (!OsuProcessFilter.IsLazerProcess(proc, out var fileName) || string.IsNullOrEmpty(fileName))
+                    continue;
 
-                var fileName = module.FileName;
-                if (string.IsNullOrEmpty(fileName)) continue;
-
-                var fileVersionInfo = FileVersionInfo.GetVersionInfo(fileName);
-                if (fileVersionInfo.CompanyName == "ppy Pty Ltd")
+                var detectedPath = Path.GetDirectoryName(Path.GetFullPath(fileName));
+                if (Directory.Exists(detectedPath))
                 {
-                    var detectedPath = Path.GetDirectoryName(Path.GetFullPath(fileName));
-                    if (Directory.Exists(detectedPath))
-                    {
-                        result = detectedPath;
-                    }
+                    result = detectedPath;
                 }
-            }
-            catch (System.ComponentModel.Win32Exception)
-            {
-                // Ignore access denied
             }
             finally
             {
@@ -107,5 +83,4 @@ public static class OsuLocator
 
         return result;
     }
-
 }

@@ -44,10 +44,20 @@ public class StandardHitsoundSequencer : IHitsoundSequencer
 
     public int KeyThresholdMilliseconds { get; set; } = 100;
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private double GetRateScale() => Math.Max(1.0, _syncSessionContext.PlaybackRate);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private int EffectiveKeyThresholdMs() => (int)Math.Ceiling(KeyThresholdMilliseconds * GetRateScale());
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private int EffectiveLatencyToleranceMs() => (int)Math.Ceiling(AudioLatencyTolerance * GetRateScale());
+
     public void SeekTo(int playTime)
     {
+        var keyThreshold = EffectiveKeyThresholdMs();
         var hits = new Queue<SampleEvent>(_gameplaySessionManager.KeyList
-            .Where(k => k.Offset >= playTime - KeyThresholdMilliseconds));
+            .Where(k => k.Offset >= playTime - keyThreshold));
         var playback = new Queue<PlaybackEvent>(_gameplaySessionManager.PlaybackList
             .Where(k => k.Offset >= playTime));
 
@@ -86,10 +96,11 @@ public class StandardHitsoundSequencer : IHitsoundSequencer
         lock (_queueLock)
         {
             var playTime = _syncSessionContext.PlayTime;
-            while (_hitQueue.TryPeek(out var expired) && playTime - expired.Offset > KeyThresholdMilliseconds)
+            var keyThreshold = EffectiveKeyThresholdMs();
+            while (_hitQueue.TryPeek(out var expired) && playTime - expired.Offset > keyThreshold)
                 _hitQueue.Dequeue();
 
-            if (!_hitQueue.TryPeek(out var hit) || hit.Offset - playTime > KeyThresholdMilliseconds) return;
+            if (!_hitQueue.TryPeek(out var hit) || hit.Offset - playTime > keyThreshold) return;
 
             // After a miss in a stream, several objects can still be in the late window.
             // Prefer the latest due object, leaving future notes and ties for the next press.
@@ -209,8 +220,8 @@ public class StandardHitsoundSequencer : IHitsoundSequencer
                 buffer.Add(new PlaybackInfo(null, node));
             }
 
-            // 其他事件仍遵循延迟容忍窗口
-            else if (playTime < node.Offset + AudioLatencyTolerance)
+            // 其他事件仍遵循延迟容忍窗口（高倍速 DT 下按倍率等比缩放谱面时间窗口）
+            else if (playTime < node.Offset + EffectiveLatencyToleranceMs())
             {
                 if (node is SampleEvent sample)
                     PlayOrDefer(buffer, sample, playTime);
@@ -232,11 +243,12 @@ public class StandardHitsoundSequencer : IHitsoundSequencer
 
     private void RetryPendingSamples(List<PlaybackInfo> buffer, int playTime)
     {
+        var beatmapCacheWaitMs = (int)Math.Ceiling(CacheWaitMs * GetRateScale());
         // Only one-shots can be retried safely. Never block a later hit or a loop stop.
         for (int i = 0; i < _pendingSamples.Count;)
         {
             var (sample, requested, timestamp) = _pendingSamples[i];
-            if (playTime - requested <= CacheWaitMs && Stopwatch.GetElapsedTime(timestamp).TotalMilliseconds <= CacheWaitMs)
+            if (playTime - requested <= beatmapCacheWaitMs && Stopwatch.GetElapsedTime(timestamp).TotalMilliseconds <= CacheWaitMs)
             {
                 if (!_gameplayAudioService.TryGetAudioByNode(sample, out var sound))
                 {

@@ -24,6 +24,9 @@ public class SyncSessionContext
     private long _anchorTick; // 锚点 Tick
     private int _anchorTime; // 锚点时间 (ms)
     private double _playbackRate = 1.0;
+    private double? _explicitPlaybackRate;
+    private bool? _explicitAdjustPitch;
+    private bool? _explicitAudioPaused;
     private static readonly double s_tickToMs = 1000.0 / Stopwatch.Frequency;
 
     // 音频同步与防倒退
@@ -51,9 +54,29 @@ public class SyncSessionContext
 
     /// <summary>
     /// 音频是否处于暂停/冻结状态。
-    /// 由 PlayTime 的单调性保护逻辑自动维护：当预测时间持续微小倒退时为 true，恢复正常前进时为 false。
+    /// 当数据源提供显式暂停状态（如 osu!lazer）时优先使用显式状态；否则回退到 PlayTime 单调性保护逻辑。
     /// </summary>
-    public bool IsAudioPaused => _isFrozen;
+    public bool IsAudioPaused => _explicitAudioPaused ?? _isFrozen;
+
+    public bool? ExplicitAudioPaused
+    {
+        get => _explicitAudioPaused;
+        set
+        {
+            if (_explicitAudioPaused == value) return;
+            var wasPaused = _explicitAudioPaused == true;
+            _explicitAudioPaused = value;
+            if (wasPaused && value != true)
+            {
+                // Resuming from explicit pause: reset anchor timestamp so no time jumps across the pause gap.
+                _anchorTick = Stopwatch.GetTimestamp();
+                _isFrozen = false;
+            }
+        }
+    }
+
+    public double PlaybackRate => _playbackRate;
+    public bool AdjustPitch { get; private set; }
 
     public int ProcessId { get; set; } = -1;
 
@@ -80,36 +103,68 @@ public class SyncSessionContext
             var oldValue = field;
             field = value;
 
-            UpdatePlaybackRate(value);
+            UpdatePlaybackRateFromMods(value);
             OnPlayModsChanged?.Invoke(oldValue, value);
         }
     }
 
-    private void UpdatePlaybackRate(Mods mods)
+    /// <summary>
+    /// Sets an explicit playback rate and pitch-adjustment flag (used by osu!lazer custom DT/HT/NC/TimeRamp mods).
+    /// Passing <see langword="null"/> reverts to deriving rate from <see cref="PlayMods"/> (osu!stable behavior).
+    /// </summary>
+    public void SetPlaybackRate(double? explicitRate, bool? explicitAdjustPitch = null)
+    {
+        _explicitPlaybackRate = explicitRate;
+        _explicitAdjustPitch = explicitAdjustPitch;
+
+        var targetRate = explicitRate.HasValue && double.IsFinite(explicitRate.Value) && explicitRate.Value > 0.05
+            ? Math.Clamp(explicitRate.Value, 0.25, 4.0)
+            : DeriveRateFromMods(PlayMods);
+
+        AdjustPitch = explicitAdjustPitch ?? DeriveAdjustPitchFromMods(PlayMods);
+        ApplyPlaybackRate(targetRate);
+    }
+
+    private void UpdatePlaybackRateFromMods(Mods mods)
+    {
+        if (_explicitAdjustPitch == null)
+            AdjustPitch = DeriveAdjustPitchFromMods(mods);
+
+        if (_explicitPlaybackRate != null)
+            return;
+
+        ApplyPlaybackRate(DeriveRateFromMods(mods));
+    }
+
+    private static double DeriveRateFromMods(Mods mods)
+    {
+        if (mods != Mods.Unknown && (mods.HasFlag(Mods.DoubleTime) || mods.HasFlag(Mods.Nightcore)))
+            return 1.5;
+        if (mods != Mods.Unknown && mods.HasFlag(Mods.HalfTime))
+            return 0.75;
+        return 1.0;
+    }
+
+    private static bool DeriveAdjustPitchFromMods(Mods mods)
+        => mods != Mods.Unknown && mods.HasFlag(Mods.Nightcore);
+
+    private void ApplyPlaybackRate(double newRate)
     {
         var oldRate = _playbackRate;
-
-        if (mods != Mods.Unknown && (mods.HasFlag(Mods.DoubleTime) || mods.HasFlag(Mods.Nightcore)))
-            _playbackRate = 1.5;
-        else if (mods != Mods.Unknown && mods.HasFlag(Mods.HalfTime))
-            _playbackRate = 0.75;
-        else
-            _playbackRate = 1.0;
-
-        // 倍率改变极其罕见，但若发生，需要重置锚点以保证连续性
-        if (Math.Abs(oldRate - _playbackRate) > 0.001)
+        if (Math.Abs(oldRate - newRate) <= 0.001)
         {
-            // 获取当前的预测值（不带副作用）
-            int currentPredictedTime = CalculatePredictedTime();
-
-            // 重新锚定
-            _anchorTick = Stopwatch.GetTimestamp();
-            _anchorTime = currentPredictedTime;
-
-            // 重要：同步更新最后返回时间，防止因重置导致的微小回退
-            _lastReturnedPlayTime = currentPredictedTime;
-            _isFrozen = false;
+            _playbackRate = newRate;
+            return;
         }
+
+        // 倍率改变时，先用旧倍率算出当前预测位置，再以新倍率重新锚定以保证时间连续性
+        int currentPredictedTime = CalculatePredictedTime();
+        _playbackRate = newRate;
+
+        _anchorTick = Stopwatch.GetTimestamp();
+        _anchorTime = currentPredictedTime;
+        _lastReturnedPlayTime = currentPredictedTime;
+        _isFrozen = false;
     }
 
     /// <summary>
@@ -118,16 +173,12 @@ public class SyncSessionContext
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private int CalculatePredictedTime()
     {
-        if (OsuStatus is OsuMemoryStatus.NotRunning or OsuMemoryStatus.Unknown)
+        if (OsuStatus is OsuMemoryStatus.NotRunning or OsuMemoryStatus.Unknown || _explicitAudioPaused == true)
         {
             return _anchorTime;
         }
 
-        double effectiveRate = _playbackRate;
-        if (ClientType == GameClientType.Stable && OsuStatus != OsuMemoryStatus.Playing)
-        {
-            effectiveRate = 1.0;
-        }
+        double effectiveRate = OsuStatus == OsuMemoryStatus.Playing ? _playbackRate : 1.0;
 
         long currentTick = Stopwatch.GetTimestamp();
         double elapsedRealMs = (currentTick - _anchorTick) * s_tickToMs;
@@ -268,6 +319,10 @@ public class SyncSessionContext
             {
                 Statistics = SyncStatistics.Empty;
                 HitErrors = SyncHitErrors.Empty;
+                if (value is OsuMemoryStatus.NotRunning or OsuMemoryStatus.Unknown)
+                {
+                    _explicitAudioPaused = null;
+                }
             }
 
             // 重置锚点

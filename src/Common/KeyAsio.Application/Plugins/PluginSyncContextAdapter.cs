@@ -24,6 +24,8 @@ internal sealed class PluginSyncContextAdapter : ISyncContext
     public SyncStatistics Statistics => _context.Statistics;
     public SyncHitErrors HitErrors => _context.HitErrors;
     public bool IsAudioPaused => _context.IsAudioPaused;
+    public double PlaybackRate => _context.PlaybackRate;
+    public bool AdjustPitch => _context.AdjustPitch;
 
     public SyncBeatmapInfo? Beatmap
     {

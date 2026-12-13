@@ -22,6 +22,7 @@
     <PackageVersion Include="Fody" Version="6.9.3" />
     <PackageVersion Include="LiveChartsCore.SkiaSharpView.Avalonia" Version="2.0.5" />
     <PackageVersion Include="Material.Icons.Avalonia" Version="3.0.2" />
+    <PackageVersion Include="Microsoft.Diagnostics.Runtime" Version="3.1.512801" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.9" />
     <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.9" />
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.9" />
@@ -39,6 +40,7 @@
     <PackageVersion Include="NLog.Extensions.Logging" Version="6.1.4" />
     <PackageVersion Include="Octokit" Version="14.0.0" />
     <PackageVersion Include="PropertyChanged.Fody" Version="4.1.0" />
+    <PackageVersion Include="Realm" Version="20.1.0" />
     <PackageVersion Include="Reloaded.Memory.Sigscan" Version="3.1.9" />
     <PackageVersion Include="Semver" Version="3.0.0" />
     <PackageVersion Include="Sentry" Version="6.6.0" />

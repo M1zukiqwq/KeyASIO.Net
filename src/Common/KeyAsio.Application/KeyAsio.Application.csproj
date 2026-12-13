@@ -12,10 +12,10 @@
     <PackageReference Include="Coosu.Beatmap" />
     <PackageReference Include="dnlib" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+    <PackageReference Include="Realm" ExcludeAssets="build;buildTransitive;analyzers" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\..\dependencies\osu.Game.Rulesets.OverlayAPI\OverlayAPI.LazerProtocol\OverlayAPI.LazerProtocol.csproj" />
     <ProjectReference Include="..\KeyAsio.Common\KeyAsio.Common.csproj" />
     <ProjectReference Include="..\KeyAsio.Configuration\KeyAsio.Configuration.csproj" />
     <ProjectReference Include="..\KeyAsio.Plugins.Contracts\KeyAsio.Plugins.Contracts.csproj" />

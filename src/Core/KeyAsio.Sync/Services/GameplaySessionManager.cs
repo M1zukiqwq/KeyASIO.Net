@@ -147,7 +147,7 @@ public class GameplaySessionManager
 
                 PerformCache(folder, AudioFilename, resourceCatalog, cacheContextKey);
                 var playTime = _syncSessionContext.PlayTime;
-                _beatmapHitsoundLoader.ResetNodes(CurrentHitsoundSequencer, playTime);
+                _beatmapHitsoundLoader.ResetNodes(CurrentHitsoundSequencer, playTime, _syncSessionContext.PlaybackRate);
                 _gameplayAudioService.PrecacheMusicAndSkinInBackground();
 
                 if (!_isLowLatencyModeActive)

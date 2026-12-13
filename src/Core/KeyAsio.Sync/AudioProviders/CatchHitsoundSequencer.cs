@@ -40,10 +40,14 @@ public class CatchHitsoundSequencer : IHitsoundSequencer
 
     public int KeyThresholdMilliseconds { get; set; } = 100;
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private double GetRateScale() => Math.Max(1.0, _syncSessionContext.PlaybackRate);
+
     public void SeekTo(int playTime)
     {
+        var keyThreshold = (int)Math.Ceiling(KeyThresholdMilliseconds * GetRateScale());
         _hitQueue = new Queue<SampleEvent>(
-            _gameplaySessionManager.KeyList.Where(k => k.Offset >= playTime - KeyThresholdMilliseconds)
+            _gameplaySessionManager.KeyList.Where(k => k.Offset >= playTime - keyThreshold)
         );
         _playbackQueue = new Queue<PlaybackEvent>(_gameplaySessionManager.PlaybackList
             .Where(k => k.Offset >= playTime));
@@ -154,7 +158,7 @@ public class CatchHitsoundSequencer : IHitsoundSequencer
                 buffer.Add(new PlaybackInfo(null, node));
             }
             // Only play if within tolerance
-            else if (playTime < node.Offset + AudioLatencyTolerance)
+            else if (playTime < node.Offset + (int)Math.Ceiling(AudioLatencyTolerance * GetRateScale()))
             {
                 if (_gameplayAudioService.TryGetAudioByNode(node, out var cachedSound))
                 {

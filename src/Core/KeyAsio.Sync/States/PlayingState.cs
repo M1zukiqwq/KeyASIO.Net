@@ -30,7 +30,8 @@ public class PlayingState : IGameState
     private bool _disableComboBreakSfx;
     private bool? _lastIsReplay;
     private bool _wasAudioPaused;
-    private int? _lastStableTime;
+    private int? _lastMemoryTime;
+    private BeatmapIdentifier _loadedBeatmap;
 
     public PlayingState(
         ILogger<PlayingState> logger,
@@ -66,7 +67,8 @@ public class PlayingState : IGameState
     {
         _lastHitsoundSyncTimestamp = 0;
         _wasAudioPaused = false;
-        _lastStableTime = null;
+        _lastMemoryTime = null;
+        _loadedBeatmap = beatmap;
         return beatmap == default
             ? Task.CompletedTask
             : _gameplaySessionManager.StartAsync(beatmap.FilenameFull?.Trim(), beatmap.Filename?.Trim());
@@ -74,6 +76,7 @@ public class PlayingState : IGameState
 
     public void Exit(SyncSessionContext ctx, OsuMemoryStatus to)
     {
+        _loadedBeatmap = default;
         _gameplaySessionManager.EndPlayback();
     }
 
@@ -88,23 +91,19 @@ public class PlayingState : IGameState
             _lastIsReplay = ctx.IsReplay;
         }
 
-        // Stable's interpolated clock can correct backwards after a delayed scan. Only a rewind
-        // of the underlying game clock should clear playing sounds and re-arm hit objects.
+        // Memory-polled interpolated clocks (both stable and lazer) can correct backwards after a delayed scan.
+        // Only a rewind of the underlying game clock should clear playing sounds and re-arm hit objects.
         var rewind = prevMs > currMs;
-        var resetTime = currMs;
-        if (ctx.ClientType == GameClientType.Stable)
-        {
-            var memoryTime = ctx.BaseMemoryTime;
-            var previous = _lastStableTime ?? memoryTime;
-            // Remember the high-water mark if the scan advances between the two clock reads.
-            if (_lastStableTime.HasValue) rewind &= memoryTime < previous;
-            _lastStableTime = rewind ? memoryTime : Math.Max(previous, memoryTime);
-            resetTime = memoryTime;
-        }
+        var memoryTime = ctx.BaseMemoryTime;
+        var previous = _lastMemoryTime ?? memoryTime;
+        // Remember the high-water mark if the scan advances between the two clock reads.
+        if (_lastMemoryTime.HasValue) rewind &= memoryTime < previous;
+        _lastMemoryTime = rewind ? memoryTime : Math.Max(previous, memoryTime);
+        var resetTime = memoryTime;
 
         if (rewind)
         {
-            OnRetry(resetTime);
+            OnRetry(resetTime, ctx.PlaybackRate);
             return;
         }
 
@@ -168,9 +167,10 @@ public class PlayingState : IGameState
 
     public void OnBeatmapChanged(SyncSessionContext ctx, BeatmapIdentifier beatmap)
     {
-        // Stable can report Playing before it reports the file name, including on a difficulty switch.
-        if (ctx.ClientType != GameClientType.Stable || ctx.OsuStatus != OsuMemoryStatus.Playing ||
-            beatmap == default) return;
+        // Both stable and lazer memory sources can report Playing slightly before the beatmap identifier arrives
+        // (or on a difficulty switch). Deduplicate against the already-loaded identifier.
+        if (ctx.OsuStatus != OsuMemoryStatus.Playing || beatmap == default || beatmap == _loadedBeatmap)
+            return;
 
         _ = LoadBeatmapAsync(beatmap);
     }
@@ -179,19 +179,19 @@ public class PlayingState : IGameState
     {
     }
 
-    private void OnRetry(int playTime)
+    private void OnRetry(int playTime, double playbackRate)
     {
         _wasAudioPaused = false;
         _lastHitsoundSyncTimestamp = 0;
         var mixer = _playbackEngine.EffectMixer;
         _sfxPlaybackService.ClearAllLoops(mixer);
         mixer?.RemoveAllMixerInputs();
-        _beatmapHitsoundLoader.ResetNodes(_gameplaySessionManager.CurrentHitsoundSequencer, playTime);
+        _beatmapHitsoundLoader.ResetNodes(_gameplaySessionManager.CurrentHitsoundSequencer, playTime, playbackRate);
     }
 
     private void SyncHitsounds(SyncSessionContext ctx, int newMs)
     {
-        _beatmapHitsoundLoader.AdvanceCachingWindow(newMs);
+        _beatmapHitsoundLoader.AdvanceCachingWindow(newMs, ctx.PlaybackRate);
         PlayAutoPlaybackIfNeeded(ctx);
         PlayManualPlaybackIfNeeded(ctx);
     }

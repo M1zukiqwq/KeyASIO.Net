@@ -51,4 +51,14 @@ public interface ISyncContext
     /// Whether audio is paused/frozen (predicted time is in micro-regression protection).
     /// </summary>
     bool IsAudioPaused { get; }
+
+    /// <summary>
+    /// Active playback speed multiplier (e.g. 1.0 normal, 1.5 DT, 0.75 HT, or osu!lazer custom rate).
+    /// </summary>
+    double PlaybackRate => 1.0;
+
+    /// <summary>
+    /// Whether playback pitch shifts proportionally with <see cref="PlaybackRate"/> (e.g. NC, DC, or lazer DT/HT with pitch adjustment enabled).
+    /// </summary>
+    bool AdjustPitch => false;
 }

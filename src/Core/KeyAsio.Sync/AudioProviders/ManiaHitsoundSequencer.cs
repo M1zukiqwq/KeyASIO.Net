@@ -100,18 +100,22 @@ public class ManiaHitsoundSequencer : IHitsoundSequencer
             return;
         }
 
+        var rateScale = Math.Max(1.0, _syncSessionContext.PlaybackRate);
+        var earlyWindow = (int)Math.Ceiling(80 * rateScale);
+        var lateWindow = (int)Math.Ceiling(50 * rateScale);
+
         var queue = _hitQueue[keyIndex];
         while (true)
         {
             if (queue.TryPeek(out var node))
             {
-                if (playTime < node.Offset - 80 /*odMax*/)
+                if (playTime < node.Offset - earlyWindow /*odMax*/)
                 {
                     _hitQueueCache[keyIndex] = null;
                     break;
                 }
 
-                if (playTime <= node.Offset + 50 /*odMax*/)
+                if (playTime <= node.Offset + lateWindow /*odMax*/)
                 {
                     _hitQueueCache[keyIndex] = queue.Dequeue();
                     _logger.LogInformation("Dequeued and will use Col." + keyIndex);
@@ -207,6 +211,7 @@ public class ManiaHitsoundSequencer : IHitsoundSequencer
     private void FillNextPlaybackAudio(List<PlaybackInfo> buffer, PlaybackEvent? firstNode, int playTime,
         bool includeKey)
     {
+        var latencyTolerance = (int)Math.Ceiling(200 * Math.Max(1.0, _syncSessionContext.PlaybackRate));
         while (firstNode != null)
         {
             if (playTime < firstNode.Offset)
@@ -214,7 +219,7 @@ public class ManiaHitsoundSequencer : IHitsoundSequencer
                 break;
             }
 
-            if (playTime < firstNode.Offset + 200 &&
+            if (playTime < firstNode.Offset + latencyTolerance &&
                 _gameplayAudioService.TryGetAudioByNode(firstNode, out var cachedSound))
             {
                 buffer.Add(new PlaybackInfo(cachedSound, firstNode));

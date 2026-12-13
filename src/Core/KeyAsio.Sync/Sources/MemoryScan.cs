@@ -238,10 +238,10 @@ public class MemoryScan
 
         try
         {
-            var processes = Process.GetProcessesByName("osu!");
-            if (processes.Length > 0)
+            var stableProcess = OsuProcessFilter.FindRunningStableProcess(out _);
+            if (stableProcess != null)
             {
-                _process = processes[0];
+                _process = stableProcess;
 
                 try
                 {

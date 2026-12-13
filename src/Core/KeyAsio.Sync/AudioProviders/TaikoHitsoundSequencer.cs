@@ -46,10 +46,20 @@ public class TaikoHitsoundSequencer : IHitsoundSequencer
 
     public int KeyThresholdMilliseconds { get; set; } = 100;
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private double GetRateScale() => Math.Max(1.0, _syncSessionContext.PlaybackRate);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private int EffectiveKeyThresholdMs() => (int)Math.Ceiling(KeyThresholdMilliseconds * GetRateScale());
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private int EffectiveLatencyToleranceMs() => (int)Math.Ceiling(AudioLatencyTolerance * GetRateScale());
+
     public void SeekTo(int playTime)
     {
+        var keyThreshold = EffectiveKeyThresholdMs();
         _hitQueue = new Queue<SampleEvent>(
-            _gameplaySessionManager.KeyList.Where(k => k.Offset >= playTime - KeyThresholdMilliseconds)
+            _gameplaySessionManager.KeyList.Where(k => k.Offset >= playTime - keyThreshold)
         );
         _playbackQueue = new Queue<PlaybackEvent>(_gameplaySessionManager.PlaybackList
             .Where(k => k.Offset >= playTime));
@@ -120,6 +130,8 @@ public class TaikoHitsoundSequencer : IHitsoundSequencer
 
         // 借用 mania 的逻辑来处理 Taiko 的判定，Chord 实际上不应存在
 
+        var keyThreshold = EffectiveKeyThresholdMs();
+
         // 循环处理队列，直到：
         // 1. 队列空了
         // 2. 判定太早（Early Reject）
@@ -145,7 +157,7 @@ public class TaikoHitsoundSequencer : IHitsoundSequencer
             }
 
             // --- 情况 2: 音符已彻底过期 (Missed) ---
-            if (diff > KeyThresholdMilliseconds)
+            if (diff > keyThreshold)
             {
                 _hitQueue.Dequeue(); // 移除过期音符
                 // 更新参考 Note
@@ -154,7 +166,7 @@ public class TaikoHitsoundSequencer : IHitsoundSequencer
             }
 
             // --- 情况 3: 点击太早 (Too Early) ---
-            if (diff < -KeyThresholdMilliseconds)
+            if (diff < -keyThreshold)
             {
                 break;
             }
@@ -376,7 +388,7 @@ public class TaikoHitsoundSequencer : IHitsoundSequencer
                 buffer.Add(new PlaybackInfo(null, node));
             }
             // 只有在延迟容忍度内才播放
-            else if (playTime < node.Offset + AudioLatencyTolerance)
+            else if (playTime < node.Offset + EffectiveLatencyToleranceMs())
             {
                 if (_gameplayAudioService.TryGetAudioByNode(node, out var cachedSound))
                 {
