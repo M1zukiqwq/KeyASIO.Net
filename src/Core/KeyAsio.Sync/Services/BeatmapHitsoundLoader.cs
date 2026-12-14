@@ -1,6 +1,7 @@
 using Coosu.Beatmap;
 using KeyAsio.Common;
 using KeyAsio.Configuration;
+using KeyAsio.Configuration.Models;
 using KeyAsio.Core.OsuAudio.Hitsounds;
 using KeyAsio.Core.OsuAudio.Hitsounds.Playback;
 using KeyAsio.Plugins.Contracts.Sync;
@@ -17,6 +18,7 @@ public class BeatmapHitsoundLoader
     private readonly ILogger<BeatmapHitsoundLoader> _logger;
     private readonly AppSettings _appSettings;
     private readonly GameplayAudioService _gameplayAudioService;
+    private readonly SyncSessionContext? _syncSessionContext;
 
     private List<SampleEvent> _keyList = new();
     private List<PlaybackEvent> _playbackList = new();
@@ -24,11 +26,12 @@ public class BeatmapHitsoundLoader
     private int _cacheVersion;
 
     public BeatmapHitsoundLoader(ILogger<BeatmapHitsoundLoader> logger, AppSettings appSettings,
-        GameplayAudioService gameplayAudioService)
+        GameplayAudioService gameplayAudioService, SyncSessionContext? syncSessionContext = null)
     {
         _logger = logger;
         _appSettings = appSettings;
         _gameplayAudioService = gameplayAudioService;
+        _syncSessionContext = syncSessionContext;
     }
 
     public IReadOnlyList<PlaybackEvent> PlaybackList => _playbackList;
@@ -45,13 +48,16 @@ public class BeatmapHitsoundLoader
     internal async Task<(OsuFile? File, IReadOnlyList<PlaybackEvent> Events)> LoadBeatmapAsync(
         string folder, string diffFilename, Mods playMods, IBeatmapResourceCatalog? resourceCatalog)
     {
+        var clientType = _syncSessionContext?.ClientType ?? GameClientType.Stable;
+        var filters = _appSettings.Sync.GetEffectiveFilters(clientType);
+
         var beatmapSetContext = resourceCatalog != null
             ? new BeatmapSetContext(resourceCatalog)
             : new BeatmapSetContext(folder);
         using (DebugUtils.CreateTimer("InitFolder", _logger))
         {
             await beatmapSetContext.InitializeAsync(diffFilename,
-                ignoreWaveFiles: _appSettings.Sync.Filters.DisableBeatmapHitsounds);
+                ignoreWaveFiles: filters.DisableBeatmapHitsounds);
         }
 
         if (beatmapSetContext.OsuFiles.Count <= 0)
@@ -67,7 +73,7 @@ public class BeatmapHitsoundLoader
         var hitsoundList = await beatmapSetContext.GetHitsoundNodesAsync(osuFile);
 
         var isNightcore = playMods != Mods.Unknown && (playMods & Mods.Nightcore) != 0;
-        if (isNightcore || _appSettings.Sync.Playback.NightcoreBeats)
+        if (isNightcore || _appSettings.Sync.GetEffectiveNightcoreBeats(clientType))
         {
             if (isNightcore)
             {

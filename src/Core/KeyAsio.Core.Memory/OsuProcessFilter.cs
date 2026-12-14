@@ -100,11 +100,11 @@ public static class OsuProcessFilter
 
         foreach (var proc in processes)
         {
-            if (candidateId == 0) candidateId = proc.Id;
             bool procAccessDenied = false;
             if (matched == null && IsStableProcess(proc, out var imagePath, out procAccessDenied) && !string.IsNullOrEmpty(imagePath))
             {
                 matched = proc;
+                candidateId = proc.Id;
                 executableDirectory = Path.GetDirectoryName(Path.GetFullPath(imagePath));
             }
             else
@@ -112,6 +112,10 @@ public static class OsuProcessFilter
                 if (matched == null && procAccessDenied && deniedCandidateId == 0)
                 {
                     deniedCandidateId = proc.Id;
+                }
+                else if (matched == null && candidateId == 0 && !IsLazerProcess(proc, out _, out _))
+                {
+                    candidateId = proc.Id;
                 }
 
                 proc.Dispose();
@@ -148,11 +152,11 @@ public static class OsuProcessFilter
 
         foreach (var proc in processes)
         {
-            if (candidateId == 0) candidateId = proc.Id;
             bool procAccessDenied = false;
             if (matched == null && IsLazerProcess(proc, out var imagePath, out procAccessDenied) && !string.IsNullOrEmpty(imagePath))
             {
                 matched = proc;
+                candidateId = proc.Id;
                 executableDirectory = Path.GetDirectoryName(Path.GetFullPath(imagePath));
             }
             else
@@ -160,6 +164,10 @@ public static class OsuProcessFilter
                 if (matched == null && procAccessDenied && deniedCandidateId == 0)
                 {
                     deniedCandidateId = proc.Id;
+                }
+                else if (matched == null && candidateId == 0 && !IsStableProcess(proc, out _, out _))
+                {
+                    candidateId = proc.Id;
                 }
 
                 proc.Dispose();

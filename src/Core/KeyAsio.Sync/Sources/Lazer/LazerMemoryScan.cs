@@ -27,11 +27,13 @@ public sealed class LazerMemoryScan : IDisposable
     private string? _lastExeDir;
     private string? _lastDataDir;
     private Guid _lastSkinId;
+    private int _candidateId;
     private int _accessDeniedPid;
     private long _nextAccessDeniedLog;
 
     public bool IsRunning => _cts != null && !_cts.IsCancellationRequested;
     public bool IsConnected { get; private set; }
+    public int CandidateId => Volatile.Read(ref _candidateId);
     public int AccessDeniedPid => Volatile.Read(ref _accessDeniedPid);
     public string? ExecutableDirectory { get; private set; }
     public string? DataDirectory { get; private set; }
@@ -89,6 +91,7 @@ public sealed class LazerMemoryScan : IDisposable
         _cts.Dispose();
         _cts = null;
         _workerTask = null;
+        Volatile.Write(ref _candidateId, 0);
         Volatile.Write(ref _accessDeniedPid, 0);
         CleanupConnection();
     }
@@ -186,6 +189,7 @@ public sealed class LazerMemoryScan : IDisposable
         CleanupConnection();
 
         var proc = OsuProcessFilter.FindRunningLazerProcess(out var exeDir, out var candidateId, out var accessDenied);
+        Volatile.Write(ref _candidateId, proc?.Id ?? candidateId);
         if (proc == null)
         {
             Volatile.Write(ref _accessDeniedPid, accessDenied ? candidateId : 0);
@@ -399,6 +403,7 @@ public sealed class LazerMemoryScan : IDisposable
     public void Dispose()
     {
         _cts?.Cancel();
+        Volatile.Write(ref _candidateId, 0);
         Volatile.Write(ref _accessDeniedPid, 0);
         CleanupConnection();
         _cts?.Dispose();

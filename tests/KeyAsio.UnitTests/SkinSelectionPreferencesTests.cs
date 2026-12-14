@@ -10,8 +10,8 @@ public sealed class SkinSelectionPreferencesTests
     [Fact]
     public void OnSelectionChanged_StoresPreferencesPerClient()
     {
-        var paths = new AppSettingsPaths();
-        var preferences = new SkinSelectionPreferences(paths);
+        var sync = new AppSettingsSync();
+        var preferences = new SkinSelectionPreferences(sync);
 
         preferences.OnSelectionChanged(
             GameClientType.Stable,
@@ -27,11 +27,9 @@ public sealed class SkinSelectionPreferencesTests
     [Fact]
     public void ApplyProgrammaticSelection_DoesNotOverwriteSavedPreferenceWithFallback()
     {
-        var paths = new AppSettingsPaths
-        {
-            SelectedSkinNameLazer = "{lazer-skin:id}"
-        };
-        var preferences = new SkinSelectionPreferences(paths);
+        var sync = new AppSettingsSync();
+        sync.Lazer.SelectedSkinId = "{lazer-skin:id}";
+        var preferences = new SkinSelectionPreferences(sync);
 
         preferences.ApplyProgrammaticSelection(
             () => preferences.OnSelectionChanged(GameClientType.Lazer, SkinDescription.Internal));
@@ -42,8 +40,8 @@ public sealed class SkinSelectionPreferencesTests
     [Fact]
     public void ApplyProgrammaticSelection_RestoresPersistenceAfterFailure()
     {
-        var paths = new AppSettingsPaths();
-        var preferences = new SkinSelectionPreferences(paths);
+        var sync = new AppSettingsSync();
+        var preferences = new SkinSelectionPreferences(sync);
 
         Assert.Throws<InvalidOperationException>(() =>
             preferences.ApplyProgrammaticSelection(

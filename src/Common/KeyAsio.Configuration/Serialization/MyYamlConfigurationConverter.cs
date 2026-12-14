@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.RegularExpressions;
+using KeyAsio.Configuration.Models;
 using KeyAsio.Core.Audio;
 using Milki.Extensions.Configuration.Converters;
 using YamlDotNet.Serialization;
@@ -76,10 +77,143 @@ public partial class MyYamlConfigurationConverter : YamlConfigurationConverter
                 return ToYaml((LegacyAppSettings)base.DeserializeSettings(content, typeof(LegacyAppSettings)));
             }
 
-            return s_appSettingsDeserializer.Deserialize<AppSettings>(content);
+            var settings = s_appSettingsDeserializer.Deserialize<AppSettings>(content) ?? new AppSettings();
+            MigrateV4ClientSettings(settings, content);
+            NormalizeClientIntervals(settings);
+            return settings;
         }
 
         return base.DeserializeSettings(content, type);
+    }
+
+    private static void MigrateV4ClientSettings(AppSettings settings, string content)
+    {
+#pragma warning disable CS0618
+        var legacyPaths = settings.Paths;
+        var legacyScanning = settings.Sync.Scanning;
+#pragma warning restore CS0618
+
+        var hasStableSection = HasNestedYamlKey(content, "sync", "stable");
+        var hasLazerSection = HasNestedYamlKey(content, "sync", "lazer");
+        var hasLegacyScanning = HasNestedYamlKey(content, "sync", "scanning");
+        var legacyPath = legacyPaths.OsuFolderPath;
+
+        if (!hasStableSection)
+        {
+            if (!string.IsNullOrWhiteSpace(legacyPath) &&
+                !IsLikelyLazerExecutableDirectory(legacyPath, legacyPaths.ClientType))
+            {
+                settings.Sync.Stable.InstallDirectory = legacyPath;
+            }
+
+            if (!string.IsNullOrWhiteSpace(legacyPaths.SelectedSkinNameStable))
+            {
+                settings.Sync.Stable.SelectedSkinName = legacyPaths.SelectedSkinNameStable;
+            }
+
+            settings.Sync.Stable.AllowAutoLoadSkins = legacyPaths.AllowAutoLoadSkins;
+
+            if (hasLegacyScanning)
+            {
+                settings.Sync.Stable.GeneralScanInterval = legacyScanning.GeneralScanInterval;
+                settings.Sync.Stable.TimingScanInterval = legacyScanning.TimingScanInterval;
+            }
+        }
+
+        if (!hasLazerSection)
+        {
+            if (!string.IsNullOrWhiteSpace(legacyPath) &&
+                IsLikelyLazerExecutableDirectory(legacyPath, legacyPaths.ClientType))
+            {
+                settings.Sync.Lazer.ExecutableDirectory = legacyPath;
+            }
+
+            if (!string.IsNullOrWhiteSpace(legacyPaths.SelectedSkinNameLazer))
+            {
+                settings.Sync.Lazer.SelectedSkinId = legacyPaths.SelectedSkinNameLazer;
+            }
+
+            settings.Sync.Lazer.AllowAutoLoadSkins = legacyPaths.AllowAutoLoadSkins;
+
+            if (hasLegacyScanning)
+            {
+                settings.Sync.Lazer.GeneralScanInterval = Math.Max(
+                    AppSettingsSyncLazer.MinimumGeneralScanIntervalMs,
+                    legacyScanning.GeneralScanInterval);
+                settings.Sync.Lazer.TimingScanInterval = legacyScanning.TimingScanInterval;
+            }
+        }
+    }
+
+    private static void NormalizeClientIntervals(AppSettings settings)
+    {
+        settings.Sync.Stable.GeneralScanInterval = Math.Clamp(settings.Sync.Stable.GeneralScanInterval, 1, 1000);
+        settings.Sync.Stable.TimingScanInterval = Math.Clamp(settings.Sync.Stable.TimingScanInterval, 1, 1000);
+        settings.Sync.Lazer.GeneralScanInterval = Math.Clamp(
+            settings.Sync.Lazer.GeneralScanInterval,
+            AppSettingsSyncLazer.MinimumGeneralScanIntervalMs,
+            1000);
+        settings.Sync.Lazer.TimingScanInterval = Math.Clamp(settings.Sync.Lazer.TimingScanInterval, 1, 1000);
+    }
+
+    private static bool IsLikelyLazerExecutableDirectory(string path, GameClientType legacyClientType)
+    {
+        if (File.Exists(Path.Combine(path, "osu.Game.Resources.dll")))
+            return true;
+
+        if (File.Exists(Path.Combine(path, "osu!gameplay.dll")))
+            return false;
+
+        if (path.Contains("osulazer", StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        return legacyClientType == GameClientType.Lazer;
+    }
+
+    private static bool HasNestedYamlKey(string content, string parentKey, string childKey)
+    {
+        using var sr = new StringReader(content);
+        string? line;
+        bool inParent = false;
+        int parentIndent = -1;
+
+        while ((line = sr.ReadLine()) != null)
+        {
+            var span = line.AsSpan();
+            int indent = 0;
+            while (indent < span.Length && span[indent] == ' ') indent++;
+            var trimmed = span[indent..];
+            if (trimmed.IsEmpty || trimmed[0] == '#') continue;
+
+            if (!inParent)
+            {
+                if (indent == 0 && IsMappingKey(trimmed, parentKey))
+                {
+                    inParent = true;
+                    parentIndent = indent;
+                }
+                continue;
+            }
+
+            if (indent <= parentIndent)
+            {
+                inParent = indent == 0 && IsMappingKey(trimmed, parentKey);
+                parentIndent = inParent ? indent : -1;
+                continue;
+            }
+
+            if (IsMappingKey(trimmed, childKey))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsMappingKey(ReadOnlySpan<char> trimmed, string key)
+    {
+        return trimmed.StartsWith(key, StringComparison.OrdinalIgnoreCase) &&
+               trimmed.Length > key.Length &&
+               trimmed[key.Length] == ':';
     }
 
     private static bool LooksLikeNewYaml(string content)
@@ -114,17 +248,14 @@ public partial class MyYamlConfigurationConverter : YamlConfigurationConverter
 
     private static AppSettings ToYaml(LegacyAppSettings s)
     {
+        var generalInterval = Math.Clamp(s.RealtimeOptions.GeneralScanInterval, 1, 1000);
+        var timingInterval = Math.Clamp(s.RealtimeOptions.TimingScanInterval, 1, 1000);
         return new AppSettings
         {
             Input = new AppSettingsInput
             {
                 UseRawInput = s.UseRawInput,
                 OsuKeys = s.Keys
-            },
-            Paths = new AppSettingsPaths
-            {
-                OsuFolderPath = s.OsuFolder,
-                SelectedSkinNameStable = s.SelectedSkin
             },
             Audio = new AppSettingsAudio
             {
@@ -147,11 +278,6 @@ public partial class MyYamlConfigurationConverter : YamlConfigurationConverter
             {
                 EnableSync = s.RealtimeOptions.RealtimeMode,
                 EnableMixSync = s.RealtimeOptions.EnableMusicFunctions,
-                Scanning = new AppSettingsSyncScanning
-                {
-                    GeneralScanInterval = s.RealtimeOptions.GeneralScanInterval,
-                    TimingScanInterval = s.RealtimeOptions.TimingScanInterval
-                },
                 Playback = new AppSettingsSyncPlayback
                 {
                     TailPlaybackBehavior = s.RealtimeOptions.SliderTailPlaybackBehavior,
@@ -166,6 +292,18 @@ public partial class MyYamlConfigurationConverter : YamlConfigurationConverter
                     DisableSliderTicksAndSlides = s.RealtimeOptions.IgnoreSliderTicksAndSlides,
                     DisableComboBreakSfx = s.RealtimeOptions.IgnoreComboBreak,
                     IgnoreLineVolumes = s.RealtimeOptions.IgnoreLineVolumes
+                },
+                Stable = new AppSettingsSyncStable
+                {
+                    InstallDirectory = s.OsuFolder,
+                    SelectedSkinName = string.IsNullOrWhiteSpace(s.SelectedSkin) ? null : s.SelectedSkin,
+                    GeneralScanInterval = generalInterval,
+                    TimingScanInterval = timingInterval
+                },
+                Lazer = new AppSettingsSyncLazer
+                {
+                    GeneralScanInterval = Math.Max(AppSettingsSyncLazer.MinimumGeneralScanIntervalMs, generalInterval),
+                    TimingScanInterval = timingInterval
                 }
             }
         };
@@ -178,11 +316,6 @@ public partial class MyYamlConfigurationConverter : YamlConfigurationConverter
         {
             s.UseRawInput = y.Input.UseRawInput;
             if (y.Input.OsuKeys != null) s.Keys = y.Input.OsuKeys.ToList();
-        }
-        if (y.Paths != null)
-        {
-            s.OsuFolder = y.Paths.OsuFolderPath;
-            s.SelectedSkin = y.Paths.SelectedSkinNameStable ?? s.SelectedSkin;
         }
         if (y.Audio != null)
         {
@@ -205,11 +338,10 @@ public partial class MyYamlConfigurationConverter : YamlConfigurationConverter
         if (y.Sync != null)
         {
             s.RealtimeOptions.RealtimeMode = y.Sync.EnableSync;
-            if (y.Sync.Scanning != null)
-            {
-                s.RealtimeOptions.GeneralScanInterval = y.Sync.Scanning.GeneralScanInterval;
-                s.RealtimeOptions.TimingScanInterval = y.Sync.Scanning.TimingScanInterval;
-            }
+            s.OsuFolder = y.Sync.Stable.InstallDirectory;
+            s.SelectedSkin = y.Sync.Stable.SelectedSkinName ?? s.SelectedSkin;
+            s.RealtimeOptions.GeneralScanInterval = y.Sync.Stable.GeneralScanInterval;
+            s.RealtimeOptions.TimingScanInterval = y.Sync.Stable.TimingScanInterval;
             if (y.Sync.Playback != null)
             {
                 s.RealtimeOptions.SliderTailPlaybackBehavior = y.Sync.Playback.TailPlaybackBehavior;

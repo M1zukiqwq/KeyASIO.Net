@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using KeyAsio.Configuration.Models;
 using KeyAsio.ViewModels;
 
 namespace KeyAsio.Services;
@@ -9,6 +10,8 @@ public sealed partial class NavigationService(AudioSettingsViewModel audio, Clie
 {
     private bool _pending;
 
+    public event Action<GameClientType>? SyncClientTabRequested;
+
     [ObservableProperty]
     public partial PageId CurrentPage { get; private set; }
 
@@ -17,6 +20,13 @@ public sealed partial class NavigationService(AudioSettingsViewModel audio, Clie
         if (CurrentPage == target) return true;
         if (!await CanLeaveAsync()) return false;
         CurrentPage = target;
+        return true;
+    }
+
+    public async Task<bool> RequestSyncPageAsync(GameClientType clientTab)
+    {
+        if (!await RequestAsync(PageId.Sync)) return false;
+        SyncClientTabRequested?.Invoke(clientTab);
         return true;
     }
 

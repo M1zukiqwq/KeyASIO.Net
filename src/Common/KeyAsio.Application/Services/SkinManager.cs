@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using Coosu.Shared.IO;
 using dnlib.DotNet;
@@ -38,7 +39,7 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
     ];
 
     // Lazer built-in skin folders (mirroring osu.Game SkinInfo well-known GUIDs).
-    // Folder uses a synthetic identifier; actual audio files are resolved through the IPC resource catalog.
+    // Folder uses a synthetic identifier; actual audio files are resolved through extracted resources.
     private static readonly (string Guid, SkinDescription Description)[] s_lazerBuiltinSkins =
     [
         ("CFFA69DE-B3E3-4DEE-8563-3C4F425C05D0",
@@ -88,24 +89,27 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
     private readonly SkinListCache _skinListCache;
     private readonly LazerRealmSkinReader _lazerRealmSkinReader;
 
-    private readonly AsyncLock _asyncLock = new();
+    private readonly AsyncLock _stableLock = new();
+    private readonly AsyncLock _lazerLock = new();
 
     private CancellationTokenSource? _processPollingCts;
     private Task? _processPollingTask;
-    private CancellationTokenSource? _skinLoadCts;
+    private CancellationTokenSource? _stableLoadCts;
+    private CancellationTokenSource? _lazerLoadCts;
 
-    private readonly AsyncSequentialWorker _skinLoadingWorker;
+    private readonly AsyncSequentialWorker _stableSkinWorker;
+    private readonly AsyncSequentialWorker _lazerSkinWorker;
     private bool _disposed;
 
     private readonly Dictionary<string, byte[]> _stableDefaultResources = new();
     private readonly Dictionary<string, IBeatmapResourceCatalog> _lazerSkinCatalogs = new();
     private readonly Dictionary<string, byte[]> _lazerDefaultResources = new();
 
-    // Lazer skin context (read from client.realm read-only snapshot).
     private LazerSkinInfo[]? _lazerSkinInfos;
-    private string? _lazerExeDirectory;
-    private string? _lazerDataDirectory;
-    private GameClientType _lastKnownClientType = GameClientType.Stable;
+    private string? _detectedLazerExeDirectory;
+    private string? _detectedLazerDataDirectory;
+    private string? _extractedStablePath;
+    private string? _extractedLazerExePath;
 
     public SkinManager(IApplicationDispatcher dispatcher,
         ILogger<SkinManager> logger,
@@ -124,13 +128,16 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
         _lazerSyncSource = lazerSyncSource;
         _syncSessionContext = syncSessionContext;
         _syncSourceCoordinator = syncSourceCoordinator;
-        _skinSelectionPreferences = new SkinSelectionPreferences(appSettings.Paths);
+        _skinSelectionPreferences = new SkinSelectionPreferences(appSettings.Sync);
         _skinListCache = new SkinListCache(logger);
         _lazerRealmSkinReader = new LazerRealmSkinReader(logger);
-        _sharedViewModel.PropertyChanged += ApplicationState_PropertyChanged;
-        _appSettings.Paths.PropertyChanged += Paths_PropertyChanged;
 
-        _skinLoadingWorker = new AsyncSequentialWorker(_logger, "SkinManagerWorker");
+        _sharedViewModel.PropertyChanged += ApplicationState_PropertyChanged;
+        _appSettings.Sync.Stable.PropertyChanged += StableSettings_PropertyChanged;
+        _appSettings.Sync.Lazer.PropertyChanged += LazerSettings_PropertyChanged;
+
+        _stableSkinWorker = new AsyncSequentialWorker(_logger, "StableSkinManagerWorker");
+        _lazerSkinWorker = new AsyncSequentialWorker(_logger, "LazerSkinManagerWorker");
 
         if (_lazerSyncSource != null)
         {
@@ -144,6 +151,26 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
     public bool IsStarted => _processPollingCts != null;
 
     public event Action? ResourcesChanged;
+    public event Action? EnvironmentChanged;
+
+    public string? EffectiveStableDirectory =>
+        string.IsNullOrWhiteSpace(_appSettings.Sync.Stable.InstallDirectory)
+            ? null
+            : _appSettings.Sync.Stable.InstallDirectory;
+
+    public string? EffectiveLazerDataDirectory =>
+        !string.IsNullOrWhiteSpace(_appSettings.Sync.Lazer.DataDirectory)
+            ? _appSettings.Sync.Lazer.DataDirectory
+            : !string.IsNullOrWhiteSpace(_detectedLazerDataDirectory)
+                ? _detectedLazerDataDirectory
+                : _lazerSyncSource?.LazerDataDirectory ?? OsuLocator.ResolveDefaultLazerDataDirectory();
+
+    public string? EffectiveLazerExecutableDirectory =>
+        !string.IsNullOrWhiteSpace(_appSettings.Sync.Lazer.ExecutableDirectory)
+            ? _appSettings.Sync.Lazer.ExecutableDirectory
+            : !string.IsNullOrWhiteSpace(_detectedLazerExeDirectory)
+                ? _detectedLazerExeDirectory
+                : _lazerSyncSource?.LazerExecutableDirectory ?? OsuLocator.FindDefaultLazerExecutableDirectory();
 
     public bool TryGetStableResource(string key, out byte[] data)
     {
@@ -157,11 +184,9 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
 
     public bool TryGetLazerResource(string skinFolder, string key, out byte[] data)
     {
-        // Try the specified skin first
         if (_lazerDefaultResources.TryGetValue($"{skinFolder}:{key}", out data))
             return true;
 
-        // Fallback: classic → triangles (for missing keys like nightcore in argon)
         if (_lazerDefaultResources.TryGetValue($"{{lazer-classic}}:{key}", out data))
             return true;
 
@@ -171,10 +196,29 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
         return false;
     }
 
-    public Task ReloadSkinsAsync()
+    public Task ReloadSkinsAsync(GameClientType? clientType = null)
     {
+        if (clientType == GameClientType.Stable)
+        {
+            _extractedStablePath = null;
+            _stableDefaultResources.Clear();
+            return RefreshStableSkinsAsync();
+        }
+
+        if (clientType == GameClientType.Lazer)
+        {
+            _lazerSkinInfos = null;
+            _extractedLazerExePath = null;
+            _lazerDefaultResources.Clear();
+            return RefreshLazerSkinsAsync();
+        }
+
+        _extractedStablePath = null;
+        _stableDefaultResources.Clear();
         _lazerSkinInfos = null;
-        return RefreshSkinsAsync();
+        _extractedLazerExePath = null;
+        _lazerDefaultResources.Clear();
+        return Task.WhenAll(RefreshStableSkinsAsync(), RefreshLazerSkinsAsync());
     }
 
     public void Start()
@@ -185,89 +229,139 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(_appSettings.Paths.OsuFolderPath))
+        if (string.IsNullOrWhiteSpace(_appSettings.Sync.Stable.InstallDirectory))
         {
-            CheckOsuRegistry();
+            CheckStableRegistry();
         }
 
-        // Correct a stale persisted ClientType from a previous lazer session.
-        // The coordinator starts fresh with Stable as the default active source,
-        // so _syncSessionContext.ClientType reflects the actual current state.
-        var liveClientType = _syncSessionContext.ClientType;
-        if (_appSettings.Paths.ClientType != liveClientType)
-        {
-            _logger.LogInformation(
-                "Correcting stale persisted ClientType {Old} -> {New}",
-                _appSettings.Paths.ClientType, liveClientType);
-            _appSettings.Paths.ClientType = liveClientType;
-        }
-        _lastKnownClientType = liveClientType;
+        _detectedLazerExeDirectory ??= _lazerSyncSource?.LazerExecutableDirectory
+                                       ?? FindLazerExeDirectory()
+                                       ?? OsuLocator.FindDefaultLazerExecutableDirectory();
+        _detectedLazerDataDirectory ??= _lazerSyncSource?.LazerDataDirectory
+                                        ?? OsuLocator.ResolveDefaultLazerDataDirectory();
 
-        _ = RefreshSkinsAsync();
+        _sharedViewModel.ActiveClientType = _syncSessionContext.ClientType;
+
+        _ = RefreshStableSkinsAsync();
+        _ = RefreshLazerSkinsAsync();
 
         StartProcessListener();
+        EnvironmentChanged?.Invoke();
     }
 
     public void Stop()
     {
         StopProcessListener();
-        StopRefreshTask();
+        StopStableRefreshTask();
+        StopLazerRefreshTask();
     }
 
-    private void Paths_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    private void StableSettings_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(AppSettings.Paths.OsuFolderPath) ||
-            e.PropertyName == nameof(AppSettings.Paths.AllowAutoLoadSkins))
+        if (e.PropertyName == nameof(AppSettingsSyncStable.InstallDirectory))
         {
-            _ = RefreshSkinsAsync();
+            _extractedStablePath = null;
+            _stableDefaultResources.Clear();
+            EnvironmentChanged?.Invoke();
+            _ = RefreshStableSkinsAsync();
+        }
+        else if (e.PropertyName == nameof(AppSettingsSyncStable.AllowAutoLoadSkins))
+        {
+            _ = RefreshStableSkinsAsync();
         }
     }
 
-    private void ApplicationState_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    private void LazerSettings_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ApplicationState.SelectedSkin))
+        if (e.PropertyName == nameof(AppSettingsSyncLazer.DataDirectory))
+        {
+            _lazerSkinInfos = null;
+            EnvironmentChanged?.Invoke();
+            _ = RefreshLazerSkinsAsync();
+        }
+        else if (e.PropertyName == nameof(AppSettingsSyncLazer.ExecutableDirectory))
+        {
+            _extractedLazerExePath = null;
+            _lazerDefaultResources.Clear();
+            EnvironmentChanged?.Invoke();
+            _ = RefreshLazerSkinsAsync();
+        }
+        else if (e.PropertyName == nameof(AppSettingsSyncLazer.AllowAutoLoadSkins))
+        {
+            _ = RefreshLazerSkinsAsync();
+        }
+    }
+
+    private void ApplicationState_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ApplicationState.SelectedStableSkin))
         {
             _skinSelectionPreferences.OnSelectionChanged(
-                _syncSessionContext.ClientType,
-                _sharedViewModel.SelectedSkin);
-            _audioCacheManager.ClearAll();
+                GameClientType.Stable,
+                _sharedViewModel.SelectedStableSkin);
+            if (_sharedViewModel.ActiveClientType == GameClientType.Stable)
+            {
+                _audioCacheManager.ClearAll();
+            }
+        }
+        else if (e.PropertyName == nameof(ApplicationState.SelectedLazerSkin))
+        {
+            _skinSelectionPreferences.OnSelectionChanged(
+                GameClientType.Lazer,
+                _sharedViewModel.SelectedLazerSkin);
+            if (_sharedViewModel.ActiveClientType == GameClientType.Lazer)
+            {
+                _audioCacheManager.ClearAll();
+            }
         }
     }
 
     private void OnLazerEnvironmentChanged(string? exeDirectory, string? dataDirectory)
     {
-        bool changed = false;
+        bool exeChanged = false;
+        bool dataChanged = false;
 
         var resolvedExeDir = !string.IsNullOrWhiteSpace(exeDirectory) ? exeDirectory : FindLazerExeDirectory();
         if (!string.IsNullOrWhiteSpace(resolvedExeDir) &&
-            !string.Equals(_lazerExeDirectory, resolvedExeDir, StringComparison.OrdinalIgnoreCase))
+            !string.Equals(_detectedLazerExeDirectory, resolvedExeDir, StringComparison.OrdinalIgnoreCase))
         {
-            _lazerExeDirectory = resolvedExeDir;
-            changed = true;
+            _detectedLazerExeDirectory = resolvedExeDir;
+            if (string.IsNullOrWhiteSpace(_appSettings.Sync.Lazer.ExecutableDirectory))
+            {
+                _extractedLazerExePath = null;
+                _lazerDefaultResources.Clear();
+            }
+            exeChanged = true;
         }
 
         if (!string.IsNullOrWhiteSpace(dataDirectory) &&
-            !string.Equals(_lazerDataDirectory, dataDirectory, StringComparison.OrdinalIgnoreCase))
+            !string.Equals(_detectedLazerDataDirectory, dataDirectory, StringComparison.OrdinalIgnoreCase))
         {
-            _lazerDataDirectory = dataDirectory;
-            _lazerSkinInfos = null;
-            changed = true;
+            _detectedLazerDataDirectory = dataDirectory;
+            if (string.IsNullOrWhiteSpace(_appSettings.Sync.Lazer.DataDirectory))
+            {
+                _lazerSkinInfos = null;
+            }
+            dataChanged = true;
         }
 
-        if (!changed && _lazerSkinInfos != null)
+        if (!exeChanged && !dataChanged && _lazerSkinInfos != null)
             return;
 
         _logger.LogInformation(
             "Lazer environment updated: exe={ExeDir}, data={DataDir}",
-            _lazerExeDirectory, _lazerDataDirectory);
+            _detectedLazerExeDirectory, _detectedLazerDataDirectory);
 
-        EnsureLazerClientTypeAndOsuFolder();
-        _ = RefreshSkinsAsync();
+        EnvironmentChanged?.Invoke();
+        _ = RefreshLazerSkinsAsync();
     }
 
     private void OnLazerCurrentSkinIdChanged(Guid skinId)
     {
         if (skinId == Guid.Empty || s_lazerBuiltinSkinIds.Contains(skinId))
+            return;
+
+        if (!_appSettings.Sync.Lazer.AllowAutoLoadSkins)
             return;
 
         var existing = _lazerSkinInfos;
@@ -283,13 +377,13 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
 
         _logger.LogInformation("Detected newly active osu!lazer user skin {SkinId}; refreshing Realm skin list.", skinId);
         _lazerSkinInfos = null;
-        _ = RefreshSkinsAsync();
+        _ = RefreshLazerSkinsAsync();
     }
 
     private string? FindLazerExeDirectory()
     {
         var processId = _syncSessionContext.ProcessId;
-        if (processId > 0)
+        if (processId > 0 && _syncSessionContext.ClientType == GameClientType.Lazer)
         {
             try
             {
@@ -300,65 +394,38 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
             {
-                // The process exited between receiving the IPC frame and resolving its executable.
             }
         }
 
         return OsuLocator.FindLazerExeDirectoryFromRunningProcess();
     }
 
-    private void EnsureLazerClientTypeAndOsuFolder()
-    {
-        // Update ClientType to Lazer and set OsuFolderPath to lazer's exe directory.
-        if (_lazerExeDirectory == null)
-            return;
-
-        _appSettings.Paths.ClientType = GameClientType.Lazer;
-        _lastKnownClientType = GameClientType.Lazer;
-
-        if (!string.Equals(_appSettings.Paths.OsuFolderPath, _lazerExeDirectory, StringComparison.OrdinalIgnoreCase))
-        {
-            _logger.LogInformation("Updating osu folder to lazer exe directory: {Path}", _lazerExeDirectory);
-            _appSettings.Paths.OsuFolderPath = _lazerExeDirectory;
-        }
-    }
-
     private void OnClientTypeChanged(GameClientType newClientType)
     {
-        if (newClientType == _lastKnownClientType)
+        if (_sharedViewModel.ActiveClientType == newClientType)
             return;
 
-        _lastKnownClientType = newClientType;
-        _appSettings.Paths.ClientType = newClientType;
-        _logger.LogInformation("Sync client type changed to {ClientType}", newClientType);
+        _logger.LogInformation("Active sync client type changed to {ClientType}", newClientType);
+        _sharedViewModel.ActiveClientType = newClientType;
 
         if (newClientType == GameClientType.Lazer)
         {
-            _lazerExeDirectory = _lazerSyncSource?.LazerExecutableDirectory ?? FindLazerExeDirectory() ?? _lazerExeDirectory;
-            _lazerDataDirectory = _lazerSyncSource?.LazerDataDirectory ?? _lazerDataDirectory;
-            _lazerSkinInfos = null;
-            EnsureLazerClientTypeAndOsuFolder();
+            var detectedExe = _lazerSyncSource?.LazerExecutableDirectory ?? FindLazerExeDirectory();
+            var detectedData = _lazerSyncSource?.LazerDataDirectory;
+            if (!string.IsNullOrWhiteSpace(detectedExe) || !string.IsNullOrWhiteSpace(detectedData))
+            {
+                OnLazerEnvironmentChanged(detectedExe, detectedData);
+            }
         }
-
-        // Clear default resources so they get re-extracted from the appropriate source
-        // (osu!gameplay.dll for stable, osu.Game.Resources.dll for lazer).
-        _stableDefaultResources.Clear();
-        _lazerSkinCatalogs.Clear();
-        _lazerDefaultResources.Clear();
-
-        if (newClientType == GameClientType.Stable)
+        else
         {
-            // When switching back to stable, re-detect stable's osu folder from running process.
-            CheckAndSetOsuPath(Process.GetProcessesByName("osu!"));
+            InspectRunningProcesses(Process.GetProcessesByName("osu!"));
         }
-
-        _ = RefreshSkinsAsync();
     }
 
     private void StartProcessListener()
     {
-        var processes = Process.GetProcessesByName("osu!");
-        CheckAndSetOsuPath(processes);
+        InspectRunningProcesses(Process.GetProcessesByName("osu!"));
 
         try
         {
@@ -408,8 +475,7 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
             if (isRunning && !wasRunning)
             {
                 _logger.LogInformation("Detected osu! process start via polling.");
-                CheckAndSetOsuPath(processes);
-                _ = RefreshSkinsAsync();
+                InspectRunningProcesses(processes);
             }
             else
             {
@@ -431,15 +497,57 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
         return any;
     }
 
-    private void CheckAndSetOsuPath(Process[] processes)
+    private void InspectRunningProcesses(Process[] processes)
     {
         try
         {
-            var detectedPath = OsuLocator.FindFromRunningProcess(processes);
-            if (detectedPath != null && _appSettings.Paths.OsuFolderPath != detectedPath)
+            string? stablePath = null;
+            string? lazerExePath = null;
+
+            foreach (var proc in processes)
             {
-                _logger.LogInformation("Auto-detected osu! path: {Path}", detectedPath);
-                _appSettings.Paths.OsuFolderPath = detectedPath;
+                try
+                {
+                    if (stablePath == null &&
+                        KeyAsio.Core.Memory.OsuProcessFilter.IsStableProcess(proc, out var stableImage) &&
+                        !string.IsNullOrEmpty(stableImage))
+                    {
+                        var dir = Path.GetDirectoryName(Path.GetFullPath(stableImage));
+                        if (Directory.Exists(dir)) stablePath = dir;
+                    }
+                    else if (lazerExePath == null &&
+                             KeyAsio.Core.Memory.OsuProcessFilter.IsLazerProcess(proc, out var lazerImage) &&
+                             !string.IsNullOrEmpty(lazerImage))
+                    {
+                        var dir = Path.GetDirectoryName(Path.GetFullPath(lazerImage));
+                        if (Directory.Exists(dir)) lazerExePath = dir;
+                    }
+                }
+                finally
+                {
+                    proc.Dispose();
+                }
+            }
+
+            if (stablePath != null &&
+                !string.Equals(_appSettings.Sync.Stable.InstallDirectory, stablePath, StringComparison.OrdinalIgnoreCase))
+            {
+                _logger.LogInformation("Auto-detected osu!stable path: {Path}", stablePath);
+                _appSettings.Sync.Stable.InstallDirectory = stablePath;
+            }
+
+            if (lazerExePath != null &&
+                !string.Equals(_detectedLazerExeDirectory, lazerExePath, StringComparison.OrdinalIgnoreCase))
+            {
+                _logger.LogInformation("Auto-detected osu!lazer executable directory: {Path}", lazerExePath);
+                _detectedLazerExeDirectory = lazerExePath;
+                if (string.IsNullOrWhiteSpace(_appSettings.Sync.Lazer.ExecutableDirectory))
+                {
+                    _extractedLazerExePath = null;
+                    _lazerDefaultResources.Clear();
+                }
+                EnvironmentChanged?.Invoke();
+                _ = RefreshLazerSkinsAsync();
             }
         }
         catch (Exception ex)
@@ -448,88 +556,84 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
         }
     }
 
-    private async Task RefreshSkinsAsync()
+    private async Task RefreshStableSkinsAsync()
     {
-        using var @lock = await _asyncLock.LockAsync();
+        using var @lock = await _stableLock.LockAsync();
 
-        StopRefreshTask();
+        StopStableRefreshTask();
 
-        if (_appSettings.Paths.AllowAutoLoadSkins != true)
+        if (!_appSettings.Sync.Stable.AllowAutoLoadSkins)
         {
             await _dispatcher.InvokeAsync(() =>
             {
-                ReplaceSkins([SkinDescription.Internal], SkinDescription.Internal);
-                foreach (var key in _stableDefaultResources.Keys)
-                {
-                    _stableDefaultResources[key] = Array.Empty<byte>();
-                }
+                ReplaceSkins(GameClientType.Stable, [SkinDescription.Internal], SkinDescription.Internal);
+                _stableDefaultResources.Clear();
+                _extractedStablePath = null;
             });
             return;
         }
 
-        _skinLoadCts = new CancellationTokenSource();
-        var token = _skinLoadCts.Token;
+        _stableLoadCts = new CancellationTokenSource();
+        var token = _stableLoadCts.Token;
 
-        _skinLoadingWorker.Enqueue(async () => await LoadSkinsInternal(token));
+        _stableSkinWorker.Enqueue(async () => await LoadStableSkinsInternalAsync(token));
     }
 
-    private void CheckOsuRegistry()
+    private async Task RefreshLazerSkinsAsync()
     {
+        using var @lock = await _lazerLock.LockAsync();
+
+        StopLazerRefreshTask();
+
+        _lazerLoadCts = new CancellationTokenSource();
+        var token = _lazerLoadCts.Token;
+
+        _lazerSkinWorker.Enqueue(async () => await LoadLazerSkinsInternalAsync(token));
+    }
+
+    private void CheckStableRegistry()
+    {
+        if (!OperatingSystem.IsWindows()) return;
         try
         {
-            if (OsuLocator.FindFromRegistry() is { } path)
+            if (OsuLocator.FindStableFromRegistry() is { } path)
             {
-                _appSettings.Paths.OsuFolderPath = path;
+                _appSettings.Sync.Stable.InstallDirectory = path;
             }
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error occurs while finding registry");
+            _logger.LogError(ex, "Error occurs while finding osu!stable in registry");
         }
     }
 
-    private async Task LoadSkinsInternal(CancellationToken token)
+    private async Task LoadStableSkinsInternalAsync(CancellationToken token)
     {
-        var clientType = _syncSessionContext.ClientType;
-        var cachedSkins = _skinListCache.Get(clientType);
-
+        var cachedSkins = _skinListCache.Get(GameClientType.Stable);
         if (cachedSkins.Count > 0)
         {
-            await PublishSkinListAsync(cachedSkins.ToList(), clientType, token);
+            await PublishSkinListAsync(cachedSkins.ToList(), GameClientType.Stable, token);
         }
 
-        if (token.IsCancellationRequested || _syncSessionContext.ClientType != clientType)
+        if (token.IsCancellationRequested)
         {
             return;
         }
 
-        if (string.IsNullOrEmpty(_appSettings.Paths.OsuFolderPath))
+        var stableFolder = EffectiveStableDirectory;
+        if (string.IsNullOrWhiteSpace(stableFolder) || !Directory.Exists(stableFolder))
         {
-            // Even without an osu folder, we can still expose lazer's built-in skins.
-            if (clientType == GameClientType.Lazer)
+            if (cachedSkins.Count == 0)
             {
-                await LoadLazerSkinsAsync(cachedSkins, token);
-            }
-            else if (cachedSkins.Count == 0)
-            {
-                await PublishSkinListAsync(
-                    [SkinDescription.Internal],
-                    GameClientType.Stable,
-                    token);
+                await PublishSkinListAsync([SkinDescription.Internal], GameClientType.Stable, token);
             }
 
             return;
         }
 
-        if (clientType == GameClientType.Lazer)
-        {
-            await LoadLazerSkinsAsync(cachedSkins, token);
-            return;
-        }
+        ExtractDefaultResources(stableFolder, token);
 
-        ExtractDefaultResources(_appSettings.Paths.OsuFolderPath, token);
-
-        var skinsDir = Path.Combine(_appSettings.Paths.OsuFolderPath, "Skins");
+        var skinsDir = Path.Combine(stableFolder, "Skins");
         if (!Directory.Exists(skinsDir))
         {
             if (cachedSkins.Count == 0)
@@ -559,7 +663,7 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
             }
 
             var skinDescription = new SkinDescription(Path.GetFileName(dir), dir, name, author);
-            _logger.LogDebug("Find skin: {SkinDescription}", skinDescription);
+            _logger.LogDebug("Find stable skin: {SkinDescription}", skinDescription);
             loadedSkins.Add(skinDescription);
         }
 
@@ -571,95 +675,99 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
         ResourcesChanged?.Invoke();
     }
 
-    private async Task LoadLazerSkinsAsync(
-        IReadOnlyList<SkinDescription> cachedSkins,
-        CancellationToken token)
+    private async Task LoadLazerSkinsInternalAsync(CancellationToken token)
     {
+        var allowUserSkins = _appSettings.Sync.Lazer.AllowAutoLoadSkins;
+        var cachedSkins = allowUserSkins ? _skinListCache.Get(GameClientType.Lazer) : [];
+
+        if (cachedSkins.Count > 0)
+        {
+            await PublishSkinListAsync(cachedSkins.ToList(), GameClientType.Lazer, token);
+        }
+
+        if (token.IsCancellationRequested)
+        {
+            return;
+        }
+
         _lazerSkinCatalogs.Clear();
 
         var newSkinList = new List<SkinDescription> { SkinDescription.Internal };
-
-        // 5 built-in skins (mirrors stable's behavior: always available).
         foreach (var (_, description) in s_lazerBuiltinSkins)
         {
             newSkinList.Add(description);
         }
 
-        // Extract default gameplay audio from osu.Game.Resources.dll for built-in skins.
-        _lazerExeDirectory ??= _lazerSyncSource?.LazerExecutableDirectory ?? FindLazerExeDirectory();
-        _lazerDataDirectory ??= _lazerSyncSource?.LazerDataDirectory;
-        ExtractLazerDefaultResources(token);
+        // Always extract Lazer built-in gameplay audio (argon/triangles/classic/retro) when resources dll is available.
+        ExtractLazerDefaultResources(EffectiveLazerExecutableDirectory, token);
 
-        // User skins from lazer client.realm (read-only dynamic snapshot).
-        _lazerSkinInfos ??= _lazerRealmSkinReader.TryReadUserSkins(_lazerDataDirectory, token);
-
-        var lazerUserSkins = new List<SkinDescription>();
-        if (_lazerSkinInfos != null)
+        if (allowUserSkins)
         {
-            foreach (var info in _lazerSkinInfos)
+            var dataDir = EffectiveLazerDataDirectory;
+            _lazerSkinInfos ??= _lazerRealmSkinReader.TryReadUserSkins(dataDir, token);
+
+            var lazerUserSkins = new List<SkinDescription>();
+            if (_lazerSkinInfos != null)
             {
-                if (token.IsCancellationRequested) return;
-
-                var folder = $"{{lazer-skin:{info.Id}}}";
-                var folderName = string.IsNullOrWhiteSpace(info.Name) ? info.Id : info.Name;
-
-                // Build a resource catalog from the skin's files so audio can be
-                // resolved by name to the actual hash-based file store paths.
-                if (info.Files.Length > 0)
+                foreach (var info in _lazerSkinInfos)
                 {
-                    var catalog = BeatmapResourceCatalog.FromMappings(
-                        info.Files.Select(f => new BeatmapResource(f.Name, f.Path)),
-                        rootPath: null,
-                        cacheKey: $"lazer-skin:{info.Id}");
-                    _lazerSkinCatalogs[folder] = catalog;
+                    if (token.IsCancellationRequested) return;
+
+                    var folder = $"{{lazer-skin:{info.Id}}}";
+                    var folderName = string.IsNullOrWhiteSpace(info.Name) ? info.Id : info.Name;
+
+                    if (info.Files.Length > 0)
+                    {
+                        var catalog = BeatmapResourceCatalog.FromMappings(
+                            info.Files.Select(f => new BeatmapResource(f.Name, f.Path)),
+                            rootPath: null,
+                            cacheKey: $"lazer-skin:{info.Id}");
+                        _lazerSkinCatalogs[folder] = catalog;
+                    }
+
+                    lazerUserSkins.Add(new SkinDescription(
+                        folderName,
+                        folder,
+                        string.IsNullOrWhiteSpace(info.Name) ? null : info.Name,
+                        info.Creator));
                 }
-
-                lazerUserSkins.Add(new SkinDescription(
-                    folderName,
-                    folder,
-                    string.IsNullOrWhiteSpace(info.Name) ? null : info.Name,
-                    info.Creator));
             }
-        }
-        else
-        {
-            var knownFolders = newSkinList
-                .Select(static skin => skin.FolderName)
-                .ToHashSet(StringComparer.Ordinal);
-            lazerUserSkins.AddRange(cachedSkins.Where(skin => knownFolders.Add(skin.FolderName)));
-        }
+            else
+            {
+                var knownFolders = newSkinList
+                    .Select(static skin => skin.FolderName)
+                    .ToHashSet(StringComparer.Ordinal);
+                lazerUserSkins.AddRange(cachedSkins.Where(skin => knownFolders.Add(skin.FolderName)));
+            }
 
-        newSkinList.AddRange(OrderUserSkins(lazerUserSkins));
+            newSkinList.AddRange(OrderUserSkins(lazerUserSkins));
 
-        if (_lazerSkinInfos != null)
-        {
-            _skinListCache.Save(GameClientType.Lazer, newSkinList);
+            if (_lazerSkinInfos != null)
+            {
+                _skinListCache.Save(GameClientType.Lazer, newSkinList);
+            }
         }
 
         await PublishSkinListAsync(newSkinList, GameClientType.Lazer, token);
         ResourcesChanged?.Invoke();
     }
 
-    /// <summary>
-    /// Sort user skins alphabetically by their display description (case-insensitive, ordinal),
-    /// matching the ordering users expect from osu! stable/lazer skin dropdowns.
-    /// </summary>
     private static IEnumerable<SkinDescription> OrderUserSkins(IEnumerable<SkinDescription> userSkins)
         => userSkins.OrderBy(static s => s.Description, StringComparer.OrdinalIgnoreCase);
 
-    private async Task PublishSkinListAsync(
+    internal async Task PublishSkinListAsync(
         List<SkinDescription> newSkinList,
         GameClientType clientType,
         CancellationToken token)
     {
-        if (token.IsCancellationRequested || _syncSessionContext.ClientType != clientType)
+        if (token.IsCancellationRequested)
         {
             return;
         }
 
         await _dispatcher.InvokeAsync(() =>
         {
-            if (token.IsCancellationRequested || _syncSessionContext.ClientType != clientType)
+            if (token.IsCancellationRequested)
             {
                 return;
             }
@@ -667,28 +775,42 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
             var selectedName = _skinSelectionPreferences.Get(clientType);
             var targetSkin = clientType == GameClientType.Lazer
                 ? newSkinList.FirstOrDefault(k => k.Folder == selectedName)
-                  // Compatibility with selections saved by older versions.
                   ?? newSkinList.FirstOrDefault(k => k.FolderName == selectedName)
                 : newSkinList.FirstOrDefault(k => k.FolderName == selectedName);
             targetSkin ??= SkinDescription.Internal;
-            ReplaceSkins(newSkinList, targetSkin);
+            ReplaceSkins(clientType, newSkinList, targetSkin);
         });
     }
 
-    private void ReplaceSkins(List<SkinDescription> skins, SkinDescription selection)
+    private void ReplaceSkins(GameClientType clientType, List<SkinDescription> skins, SkinDescription selection)
     {
         // Clearing ItemsSource synchronously writes null back through ComboBox.SelectedItem.
         _skinSelectionPreferences.ApplyProgrammaticSelection(() =>
         {
-            _sharedViewModel.Skins.Clear();
-            _sharedViewModel.Skins.AddRange(skins);
-            _sharedViewModel.SelectedSkin = selection;
+            if (clientType == GameClientType.Lazer)
+            {
+                _sharedViewModel.LazerSkins.Clear();
+                _sharedViewModel.LazerSkins.AddRange(skins);
+                _sharedViewModel.SelectedLazerSkin = selection;
+            }
+            else
+            {
+                _sharedViewModel.StableSkins.Clear();
+                _sharedViewModel.StableSkins.AddRange(skins);
+                _sharedViewModel.SelectedStableSkin = selection;
+            }
         });
     }
 
     private void ExtractDefaultResources(string osuPath, CancellationToken token)
     {
-        if (_stableDefaultResources.Count > 0) return;
+        if (_stableDefaultResources.Count > 0 &&
+            string.Equals(_extractedStablePath, osuPath, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        _stableDefaultResources.Clear();
         var dllPath = Path.Combine(osuPath, "osu!gameplay.dll");
         if (!File.Exists(dllPath))
         {
@@ -716,7 +838,6 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
                     reader.GetResourceData(resourcesKey, out var resourceType, out var resourceData);
 
                     if (!resourceType.Contains("ResourceTypeCode.ByteArray")) return;
-                    // [ 长度 (Int32, 4字节) ] + [ 实际数据 (N字节) ]
                     if (resourceData.Length <= 4) return;
 
                     var bytes = resourceData.AsSpan(4).ToArray();
@@ -728,6 +849,8 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
                     _logger.LogWarning("Resource '{ResourcesKey}' not found in osu!gameplay.dll", resourcesKey);
                 }
             }
+
+            _extractedStablePath = osuPath;
         }
         catch (Exception ex)
         {
@@ -735,17 +858,21 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
         }
     }
 
-    private void ExtractLazerDefaultResources(CancellationToken token)
+    private void ExtractLazerDefaultResources(string? exeDir, CancellationToken token)
     {
-        if (_lazerDefaultResources.Count > 0) return;
-
-        var exeDir = _lazerExeDirectory;
         if (string.IsNullOrEmpty(exeDir))
         {
             _logger.LogDebug("Lazer exe directory not available; skipping default resource extraction.");
             return;
         }
 
+        if (_lazerDefaultResources.Count > 0 &&
+            string.Equals(_extractedLazerExePath, exeDir, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        _lazerDefaultResources.Clear();
         var dllPath = Path.Combine(exeDir, "osu.Game.Resources.dll");
         if (!File.Exists(dllPath))
         {
@@ -760,7 +887,6 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
             using var module = ModuleDefMD.Load(dllPath);
             var assemblyName = module.Assembly?.Name ?? "osu.Game.Resources";
 
-            // Build an O(1) lookup of embedded resources by name to avoid repeated linear scans.
             var embeddedResources = new Dictionary<string, EmbeddedResource>(StringComparer.OrdinalIgnoreCase);
             foreach (var res in module.Resources)
             {
@@ -768,7 +894,6 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
                     embeddedResources[emb.Name] = emb;
             }
 
-            // Share extracted byte[] buffers across skins that map to the same prefix (e.g. classic & retro).
             var extractedByPrefix = new Dictionary<string, Dictionary<string, byte[]>>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var (skinFolder, pathPrefix) in s_lazerBuiltinResourcePrefixes)
@@ -781,7 +906,6 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
                     {
                         if (token.IsCancellationRequested) return;
 
-                        // Try .wav > .mp3 > .ogg in priority order
                         foreach (var ext in s_audioExtensions)
                         {
                             var manifestName = $"{assemblyName}.{dotPrefix}.{key}{ext}";
@@ -814,6 +938,7 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
                 }
             }
 
+            _extractedLazerExePath = exeDir;
             _logger.LogInformation("Extracted {Count} lazer default audio resources from osu.Game.Resources.dll",
                 _lazerDefaultResources.Count);
         }
@@ -864,15 +989,26 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
         return (name, author);
     }
 
-    private void StopRefreshTask()
+    private void StopStableRefreshTask()
     {
-        if (_skinLoadCts != null)
+        if (_stableLoadCts != null)
         {
-            _skinLoadCts.Cancel();
-            _skinLoadCts.Dispose();
+            _stableLoadCts.Cancel();
+            _stableLoadCts.Dispose();
         }
 
-        _skinLoadCts = null;
+        _stableLoadCts = null;
+    }
+
+    private void StopLazerRefreshTask()
+    {
+        if (_lazerLoadCts != null)
+        {
+            _lazerLoadCts.Cancel();
+            _lazerLoadCts.Dispose();
+        }
+
+        _lazerLoadCts = null;
     }
 
     public void Dispose()
@@ -885,7 +1021,8 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
         _disposed = true;
         Stop();
         _sharedViewModel.PropertyChanged -= ApplicationState_PropertyChanged;
-        _appSettings.Paths.PropertyChanged -= Paths_PropertyChanged;
+        _appSettings.Sync.Stable.PropertyChanged -= StableSettings_PropertyChanged;
+        _appSettings.Sync.Lazer.PropertyChanged -= LazerSettings_PropertyChanged;
         if (_lazerSyncSource is not null)
         {
             _lazerSyncSource.LazerEnvironmentChanged -= OnLazerEnvironmentChanged;
@@ -893,6 +1030,7 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
         }
 
         _syncSourceCoordinator.ClientTypeChanged -= OnClientTypeChanged;
-        _skinLoadingWorker.Dispose();
+        _stableSkinWorker.Dispose();
+        _lazerSkinWorker.Dispose();
     }
 }

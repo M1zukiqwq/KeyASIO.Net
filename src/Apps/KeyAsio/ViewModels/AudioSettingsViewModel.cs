@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using KeyAsio.Application.Localization;
 using KeyAsio.Configuration;
 using KeyAsio.Core.Audio;
+using KeyAsio.Core.Audio.SampleProviders.BalancePans;
 using KeyAsio.Application.Services;
 using Microsoft.Extensions.Logging;
 
@@ -49,6 +50,9 @@ public sealed partial class AudioSettingsViewModel : ObservableObject, IDisposab
 
     public Task Initialization { get; }
     public AudioRuntimeViewModel Runtime { get; }
+    public AppSettingsSyncPlayback AudioProcessing => _settings.Sync.Playback;
+    public LimiterType[] AvailableLimiterTypes { get; } = Enum.GetValues<LimiterType>();
+    public BalanceMode[] AvailableBalanceModes { get; } = Enum.GetValues<BalanceMode>();
     public int[] SupportedSampleRates { get; } = [44100, 48000, 96000, 192000];
     public WavePlayerType[] AvailableDriverTypes { get; } =
         [WavePlayerType.DirectSound, WavePlayerType.WASAPI, WavePlayerType.ASIO];

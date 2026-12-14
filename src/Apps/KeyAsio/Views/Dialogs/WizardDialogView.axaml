@@ -109,84 +109,146 @@
         </StackPanel>
       </Grid>
 
-      <!--  Step 2: Game Integration (osu!)  -->
-      <Grid>
+      <!--  Step 2: Game Integration (osu!stable & osu!lazer)  -->
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel
-          Width="550"
+          Width="560"
           HorizontalAlignment="Center"
           VerticalAlignment="Center"
-          Spacing="20">
-          <TextBlock
-            HorizontalAlignment="Center"
-            Classes="h3"
-            Text="{I18N ConnectGame}" />
+          Spacing="14">
+          <StackPanel Spacing="4">
+            <TextBlock
+              HorizontalAlignment="Center"
+              Classes="h3"
+              Text="{I18N ConnectGame}" />
+            <TextBlock
+              HorizontalAlignment="Center"
+              FontSize="12"
+              Opacity="0.65"
+              Text="{I18N Wizard_ConnectSubtitle}"
+              TextAlignment="Center"
+              TextWrapping="Wrap" />
+          </StackPanel>
+
+          <!--  osu!stable Integration Card  -->
           <suki:GlassCard Padding="0">
             <StackPanel>
-              <!--  Status Section  -->
-              <Grid Margin="20" ColumnDefinitions="Auto,*,Auto">
-                <Panel>
-                  <Border
-                    Width="48"
-                    Height="48"
-                    Background="{DynamicResource SukiPrimaryColor}"
-                    CornerRadius="12"
-                    Opacity="0.1" />
-                  <materialIcons:MaterialIcon
-                    Width="24"
-                    Height="24"
-                    Foreground="{DynamicResource SukiPrimaryColor}"
-                    Kind="GamepadVariant" />
-                </Panel>
+              <Grid Margin="16,14" ColumnDefinitions="Auto,*,Auto">
+                <CheckBox
+                  VerticalAlignment="Center"
+                  IsChecked="{Binding ConfigureStable}" />
 
                 <StackPanel
                   Grid.Column="1"
-                  Margin="15,0"
+                  Margin="10,0"
                   VerticalAlignment="Center"
-                  Spacing="4">
-                  <TextBlock FontWeight="DemiBold" Text="{I18N GameStatus}" />
+                  Spacing="3">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock FontWeight="Bold" Text="{I18N Client_Stable}" />
+                    <materialIcons:MaterialIcon
+                      Width="15"
+                      Height="15"
+                      Foreground="{DynamicResource SukiSuccessColor}"
+                      IsVisible="{Binding IsStablePathValid}"
+                      Kind="CheckCircle" />
+                  </StackPanel>
                   <TextBlock
-                    FontSize="13"
+                    FontSize="12"
                     Opacity="0.7"
-                    Text="{Binding OsuScanStatus}"
-                    TextTrimming="CharacterEllipsis" />
+                    Text="{Binding StableScanStatus}"
+                    TextTrimming="CharacterEllipsis"
+                    ToolTip.Tip="{Binding StableScanStatus}" />
                 </StackPanel>
 
                 <Button
                   Grid.Column="2"
                   VerticalAlignment="Center"
                   Classes="Flat"
-                  Command="{Binding BrowseOsuExecutableCommand}">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <materialIcons:MaterialIcon
-                      Width="16"
-                      Height="16"
-                      Kind="FolderSearchOutline" />
+                  Command="{Binding BrowseStableExecutableCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <materialIcons:MaterialIcon Width="15" Height="15" Kind="FolderSearchOutline" />
                     <TextBlock Text="{I18N ChooseGame}" />
                   </StackPanel>
                 </Button>
               </Grid>
 
-              <Separator
-                Height="1"
-                Margin="20,0"
-                Background="{DynamicResource SukiControlBorderBrush}"
-                Opacity="0.2" />
+              <StackPanel IsVisible="{Binding ConfigureStable}">
+                <Separator
+                  Height="1"
+                  Margin="16,0"
+                  Background="{DynamicResource SukiControlBorderBrush}"
+                  Opacity="0.2" />
+                <Grid Margin="16,10" ColumnDefinitions="*,Auto">
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock FontSize="13" FontWeight="SemiBold" Text="{I18N {x:Static lang:SRKeys.Sync_AutoLoadSkins}}" />
+                    <TextBlock FontSize="11" Opacity="0.6" Text="{I18N AutoSkinHint}" />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding StableAllowAutoLoadSkins}" />
+                </Grid>
+              </StackPanel>
+            </StackPanel>
+          </suki:GlassCard>
 
-              <!--  Settings Section  -->
-              <Grid Margin="20" ColumnDefinitions="*,Auto">
-                <StackPanel VerticalAlignment="Center" Spacing="4">
-                  <TextBlock FontWeight="DemiBold" Text="{I18N {x:Static lang:SRKeys.Sync_AutoLoadSkins}}" />
+          <!--  osu!lazer Integration Card  -->
+          <suki:GlassCard Padding="0">
+            <StackPanel>
+              <Grid Margin="16,14" ColumnDefinitions="Auto,*,Auto">
+                <CheckBox
+                  VerticalAlignment="Center"
+                  IsChecked="{Binding ConfigureLazer}" />
+
+                <StackPanel
+                  Grid.Column="1"
+                  Margin="10,0"
+                  VerticalAlignment="Center"
+                  Spacing="3">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock FontWeight="Bold" Text="{I18N Client_Lazer}" />
+                    <materialIcons:MaterialIcon
+                      Width="15"
+                      Height="15"
+                      Foreground="{DynamicResource SukiSuccessColor}"
+                      IsVisible="{Binding IsLazerDataValid}"
+                      Kind="CheckCircle" />
+                  </StackPanel>
                   <TextBlock
                     FontSize="12"
-                    Opacity="0.6"
-                    Text="{I18N AutoSkinHint}" />
+                    Opacity="0.7"
+                    Text="{Binding LazerScanStatus}"
+                    TextTrimming="CharacterEllipsis"
+                    ToolTip.Tip="{Binding LazerScanStatus}" />
                 </StackPanel>
-                <ToggleSwitch Grid.Column="1" IsChecked="{Binding AllowAutoLoadSkins}" />
+
+                <Button
+                  Grid.Column="2"
+                  VerticalAlignment="Center"
+                  Classes="Flat"
+                  Command="{Binding BrowseLazerDataDirectoryCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <materialIcons:MaterialIcon Width="15" Height="15" Kind="FolderSearchOutline" />
+                    <TextBlock Text="{I18N Wizard_ChooseDataFolder}" />
+                  </StackPanel>
+                </Button>
               </Grid>
+
+              <StackPanel IsVisible="{Binding ConfigureLazer}">
+                <Separator
+                  Height="1"
+                  Margin="16,0"
+                  Background="{DynamicResource SukiControlBorderBrush}"
+                  Opacity="0.2" />
+                <Grid Margin="16,10" ColumnDefinitions="*,Auto">
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock FontSize="13" FontWeight="SemiBold" Text="{I18N Sync_AutoLoadLazerSkins}" />
+                    <TextBlock FontSize="11" Opacity="0.6" Text="{I18N Sync_AutoLoadLazerSkinsDescription}" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding LazerAllowAutoLoadSkins}" />
+                </Grid>
+              </StackPanel>
             </StackPanel>
           </suki:GlassCard>
         </StackPanel>
-      </Grid>
+      </ScrollViewer>
 
       <!--  Step 3: Audio Configuration  -->
       <Grid>

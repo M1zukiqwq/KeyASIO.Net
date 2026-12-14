@@ -79,14 +79,15 @@ public class SettingsManager : IDisposable
 
         Subscribe(_appSettings.General);
         Subscribe(_appSettings.Input);
-        Subscribe(_appSettings.Paths);
         Subscribe(_appSettings.Audio);
         Subscribe(_appSettings.Logging);
         Subscribe(_appSettings.Performance);
         Subscribe(_appSettings.Sync);
-        Subscribe(_appSettings.Sync.Scanning);
         Subscribe(_appSettings.Sync.Playback);
         Subscribe(_appSettings.Sync.Filters);
+        Subscribe(_appSettings.Sync.Stable);
+        Subscribe(_appSettings.Sync.Lazer);
+        Subscribe(_appSettings.Sync.Lazer.Filters);
     }
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)

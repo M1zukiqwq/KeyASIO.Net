@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Text;
 using KeyAsio.Common;
 using KeyAsio.Configuration;
+using KeyAsio.Configuration.Models;
 using KeyAsio.Sync.Sources.Lazer;
 using Microsoft.Extensions.Logging;
 
@@ -18,6 +19,8 @@ public class MemorySyncBridge
     private readonly SemaphoreSlim _transition = new(1, 1);
     private bool _initialized;
     private bool _isRunning;
+    private bool _stableEnabled = true;
+    private bool _lazerEnabled = true;
     private volatile bool _isStopping;
 
     public MemorySyncBridge(
@@ -41,32 +44,71 @@ public class MemorySyncBridge
         if (_initialized) return;
         _initialized = true;
 
-        _appSettings.Sync.Scanning.PropertyChanged += OnScanningSettingsChanged;
         _appSettings.Sync.PropertyChanged += OnSyncSettingsChanged;
+        _appSettings.Sync.Stable.PropertyChanged += OnStableSettingsChanged;
+        _appSettings.Sync.Lazer.PropertyChanged += OnLazerSettingsChanged;
         _lazerSource.AvailabilityChanged += OnLazerSourceAvailabilityChanged;
 
         ConfigureSourceIntervals();
+        _sourceCoordinator.PreferredClient = _appSettings.Sync.PreferredClient;
+        _stableEnabled = _appSettings.Sync.Stable.Enabled;
+        _lazerEnabled = _appSettings.Sync.Lazer.Enabled;
+        _sourceCoordinator.SetClientEnabledState(GameClientType.Stable, _stableEnabled);
+        _sourceCoordinator.SetClientEnabledState(GameClientType.Lazer, _lazerEnabled);
 
-        _logger.LogInformation("Initial EnableSync state: {State}", _appSettings.Sync.EnableSync);
+        _logger.LogInformation("Initial EnableSync state: {State} (Stable={Stable}, Lazer={Lazer}, Preferred={Preferred})",
+            _appSettings.Sync.EnableSync, _stableEnabled, _lazerEnabled, _appSettings.Sync.PreferredClient);
         _logger.LogInformation("Initial EnableMixSync state: {State}", _appSettings.Sync.EnableMixSync);
 
         PendingTransition = ReconcileAsync();
     }
 
-    private void OnScanningSettingsChanged(object? sender, PropertyChangedEventArgs e)
+    private void OnStableSettingsChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(AppSettingsSyncScanning.GeneralScanInterval)
-            or nameof(AppSettingsSyncScanning.TimingScanInterval))
+        if (e.PropertyName is nameof(AppSettingsSyncStable.GeneralScanInterval)
+            or nameof(AppSettingsSyncStable.TimingScanInterval))
         {
-            ConfigureSourceIntervals();
+            ConfigureStableIntervals();
+        }
+        else if (e.PropertyName == nameof(AppSettingsSyncStable.Enabled))
+        {
+            PendingTransition = ReconcileAsync();
+        }
+    }
+
+    private void OnLazerSettingsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(AppSettingsSyncLazer.GeneralScanInterval)
+            or nameof(AppSettingsSyncLazer.TimingScanInterval))
+        {
+            ConfigureLazerIntervals();
+        }
+        else if (e.PropertyName == nameof(AppSettingsSyncLazer.Enabled))
+        {
+            PendingTransition = ReconcileAsync();
         }
     }
 
     private void ConfigureSourceIntervals()
     {
-        var general = _appSettings.Sync.Scanning.GeneralScanInterval;
-        var timing = _appSettings.Sync.Scanning.TimingScanInterval;
+        ConfigureStableIntervals();
+        ConfigureLazerIntervals();
+    }
+
+    private void ConfigureStableIntervals()
+    {
+        var general = Math.Clamp(_appSettings.Sync.Stable.GeneralScanInterval, 1, 1000);
+        var timing = Math.Clamp(_appSettings.Sync.Stable.TimingScanInterval, 1, 1000);
         _stableSource.ConfigureIntervals(general, timing);
+    }
+
+    private void ConfigureLazerIntervals()
+    {
+        var general = Math.Clamp(
+            _appSettings.Sync.Lazer.GeneralScanInterval,
+            AppSettingsSyncLazer.MinimumGeneralScanIntervalMs,
+            1000);
+        var timing = Math.Clamp(_appSettings.Sync.Lazer.TimingScanInterval, 1, 1000);
         _lazerSource.ConfigureIntervals(general, timing);
     }
 
@@ -74,7 +116,15 @@ public class MemorySyncBridge
     {
         if (_isStopping) return;
 
-        _stableSource.SetMemoryScanSuppressed(isAvailable);
+        UpdateStableSuppression();
+    }
+
+    private void UpdateStableSuppression()
+    {
+        var suppressStable = _lazerSource.IsAvailable &&
+                             _appSettings.Sync.Lazer.Enabled &&
+                             _appSettings.Sync.PreferredClient == GameClientType.Lazer;
+        _stableSource.SetMemoryScanSuppressed(suppressStable);
     }
 
     private void OnSyncSettingsChanged(object? sender, PropertyChangedEventArgs e)
@@ -82,6 +132,11 @@ public class MemorySyncBridge
         if (e.PropertyName == nameof(AppSettingsSync.EnableSync))
         {
             PendingTransition = ReconcileAsync();
+        }
+        else if (e.PropertyName == nameof(AppSettingsSync.PreferredClient))
+        {
+            _sourceCoordinator.PreferredClient = _appSettings.Sync.PreferredClient;
+            UpdateStableSuppression();
         }
         else if (e.PropertyName == nameof(AppSettingsSync.EnableMixSync))
         {
@@ -97,10 +152,33 @@ public class MemorySyncBridge
         try
         {
             // A new request may arrive while a source is stopping. Only the latest choice matters.
-            while (_isRunning != _appSettings.Sync.EnableSync)
+            while (_isRunning != _appSettings.Sync.EnableSync ||
+                   (_isRunning && (_stableEnabled != _appSettings.Sync.Stable.Enabled ||
+                                   _lazerEnabled != _appSettings.Sync.Lazer.Enabled)))
             {
-                if (_appSettings.Sync.EnableSync) StartScanning();
-                else await StopScanningAsync();
+                if (_isRunning != _appSettings.Sync.EnableSync)
+                {
+                    if (_appSettings.Sync.EnableSync) StartScanning();
+                    else await StopScanningAsync();
+                }
+                else if (_isRunning)
+                {
+                    var wantStable = _appSettings.Sync.Stable.Enabled;
+                    if (_stableEnabled != wantStable)
+                    {
+                        _stableEnabled = wantStable;
+                        await _sourceCoordinator.SetClientEnabledAsync(GameClientType.Stable, wantStable);
+                    }
+
+                    var wantLazer = _appSettings.Sync.Lazer.Enabled;
+                    if (_lazerEnabled != wantLazer)
+                    {
+                        _lazerEnabled = wantLazer;
+                        await _sourceCoordinator.SetClientEnabledAsync(GameClientType.Lazer, wantLazer);
+                    }
+
+                    UpdateStableSuppression();
+                }
             }
         }
         catch (Exception ex)
@@ -126,8 +204,14 @@ public class MemorySyncBridge
         }
 
         ConfigureSourceIntervals();
+        _sourceCoordinator.PreferredClient = _appSettings.Sync.PreferredClient;
+        _stableEnabled = _appSettings.Sync.Stable.Enabled;
+        _lazerEnabled = _appSettings.Sync.Lazer.Enabled;
+        _sourceCoordinator.SetClientEnabledState(GameClientType.Stable, _stableEnabled);
+        _sourceCoordinator.SetClientEnabledState(GameClientType.Lazer, _lazerEnabled);
         _sourceCoordinator.Start();
         _isRunning = true;
+        UpdateStableSuppression();
     }
 
     private async Task StopScanningAsync()

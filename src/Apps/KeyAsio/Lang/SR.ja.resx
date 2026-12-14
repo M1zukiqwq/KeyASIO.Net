@@ -793,4 +793,220 @@
 2. osu! を管理者権限で実行する必要がある場合は、KeyASIO も管理者として実行し、権限レベルを一致させてください。
 3. セキュリティソフトやサンドボックスが KeyASIO のアクセスをブロックしていないか確認し、必要に応じて除外設定を追加してください。</value>
   </data>
+  <data name="Client_Stable" xml:space="preserve">
+    <value>osu!stable</value>
+  </data>
+  <data name="Client_Lazer" xml:space="preserve">
+    <value>osu!lazer</value>
+  </data>
+  <data name="KeyOnlySkinSource_Label" xml:space="preserve">
+    <value>キー音スキンソース</value>
+  </data>
+  <data name="KeyOnlySkinSource_Internal" xml:space="preserve">
+    <value>内蔵スネア</value>
+  </data>
+  <data name="KeyOnlySkinSource_Stable" xml:space="preserve">
+    <value>osu!stable のスキンを使用</value>
+  </data>
+  <data name="KeyOnlySkinSource_Lazer" xml:space="preserve">
+    <value>osu!lazer のスキンを使用</value>
+  </data>
+  <data name="Sync_MasterControl" xml:space="preserve">
+    <value>同期設定</value>
+  </data>
+  <data name="Sync_EnableSync" xml:space="preserve">
+    <value>ゲーム同期を有効化</value>
+  </data>
+  <data name="Sync_EnableSyncDescription" xml:space="preserve">
+    <value>オフにするとレガシーモード（キーのみ）に切り替わります。</value>
+  </data>
+  <data name="Sync_PreferredClient" xml:space="preserve">
+    <value>両方起動時の優先クライアント</value>
+  </data>
+  <data name="Sync_PreferredClientDescription" xml:space="preserve">
+    <value>osu!stable と osu!lazer の両方が起動している場合に優先するクライアント。</value>
+  </data>
+  <data name="Sync_ClientRunning" xml:space="preserve">
+    <value>接続中</value>
+  </data>
+  <data name="Sync_ClientIdle" xml:space="preserve">
+    <value>未起動</value>
+  </data>
+  <data name="Sync_ClientDisabled" xml:space="preserve">
+    <value>無効</value>
+  </data>
+  <data name="Sync_ListeningBoth" xml:space="preserve">
+    <value>待機中: Stable · Lazer</value>
+  </data>
+  <data name="Sync_ListeningStableOnly" xml:space="preserve">
+    <value>待機中: Stable のみ</value>
+  </data>
+  <data name="Sync_ListeningLazerOnly" xml:space="preserve">
+    <value>待機中: Lazer のみ</value>
+  </data>
+  <data name="Sync_ListeningNone" xml:space="preserve">
+    <value>クライアント未有効</value>
+  </data>
+  <data name="Sync_StableIntegration" xml:space="preserve">
+    <value>osu!stable 連携とパス</value>
+  </data>
+  <data name="Sync_EnableStable" xml:space="preserve">
+    <value>osu!stable 同期を有効化</value>
+  </data>
+  <data name="Sync_StableDirectory" xml:space="preserve">
+    <value>インストールフォルダ</value>
+  </data>
+  <data name="Sync_StableDirectoryDescription" xml:space="preserve">
+    <value>osu!.exe、osu!gameplay.dll、Skins/ を含むフォルダ。</value>
+  </data>
+  <data name="Sync_AutoDetect" xml:space="preserve">
+    <value>自動検出</value>
+  </data>
+  <data name="Sync_AutoDetectNotFound" xml:space="preserve">
+    <value>osu!stable のインストール先が見つかりませんでした。</value>
+  </data>
+  <data name="Sync_Browse" xml:space="preserve">
+    <value>参照</value>
+  </data>
+  <data name="Sync_RestoreAuto" xml:space="preserve">
+    <value>自動に戻す</value>
+  </data>
+  <data name="Sync_ReloadSkins" xml:space="preserve">
+    <value>再読み込み</value>
+  </data>
+  <data name="Sync_ReloadMemoryRules" xml:space="preserve">
+    <value>ルール再読込</value>
+  </data>
+  <data name="Sync_RulesReloaded" xml:space="preserve">
+    <value>osu!stable のメモリルールを再読み込みしました。</value>
+  </data>
+  <data name="Sync_StatusOk" xml:space="preserve">
+    <value>準備完了</value>
+  </data>
+  <data name="Sync_StatusMissing" xml:space="preserve">
+    <value>未検出</value>
+  </data>
+  <data name="Sync_BadgeGameplayDll" xml:space="preserve">
+    <value>osu!gameplay.dll</value>
+  </data>
+  <data name="Sync_BadgeSkinsDir" xml:space="preserve">
+    <value>Skins フォルダ</value>
+  </data>
+  <data name="Sync_BadgeClientRealm" xml:space="preserve">
+    <value>client.realm</value>
+  </data>
+  <data name="Sync_BadgeLazerResources" xml:space="preserve">
+    <value>内蔵スキン音源</value>
+  </data>
+  <data name="Sync_LazerIntegration" xml:space="preserve">
+    <value>osu!lazer 連携とパス</value>
+  </data>
+  <data name="Sync_EnableLazer" xml:space="preserve">
+    <value>osu!lazer 同期を有効化</value>
+  </data>
+  <data name="Sync_LazerDataDirectory" xml:space="preserve">
+    <value>データフォルダ（client.realm）</value>
+  </data>
+  <data name="Sync_LazerDataDirectoryDescription" xml:space="preserve">
+    <value>空欄の場合は %AppData%\osu\storage.ini から自動検出します。</value>
+  </data>
+  <data name="Sync_LazerExeDirectory" xml:space="preserve">
+    <value>プログラムフォルダ（内蔵スキン音源）</value>
+  </data>
+  <data name="Sync_LazerExeDirectoryDescription" xml:space="preserve">
+    <value>空欄の場合は実行中のプロセスまたは既定のフォルダから自動検出します。</value>
+  </data>
+  <data name="Sync_AutoPathWatermark" xml:space="preserve">
+    <value>自動: {0}</value>
+  </data>
+  <data name="Sync_AutoPathNotFound" xml:space="preserve">
+    <value>自動（未検出）</value>
+  </data>
+  <data name="Sync_StableSkinDescription" xml:space="preserve">
+    <value>osu!stable の Skins/ フォルダから読み込みます。</value>
+  </data>
+  <data name="Sync_LazerSkinDescription" xml:space="preserve">
+    <value>5 種類の内蔵スキンと client.realm の読み取り専用スナップショットから読み込みます。</value>
+  </data>
+  <data name="Sync_AutoLoadLazerSkins" xml:space="preserve">
+    <value>client.realm からユーザースキンを読み込む</value>
+  </data>
+  <data name="Sync_AutoLoadLazerSkinsDescription" xml:space="preserve">
+    <value>オフでも argon や triangles などの 5 種類の内蔵スキンは利用可能です。</value>
+  </data>
+  <data name="Sync_GameplayAndFilters" xml:space="preserve">
+    <value>ヒットサウンドとオーディオフィルター</value>
+  </data>
+  <data name="Sync_ScopeSharedBadge" xml:space="preserve">
+    <value>共通（Stable・Lazer）</value>
+  </data>
+  <data name="Sync_ScopeStableOnlyBadge" xml:space="preserve">
+    <value>osu!stable のみ（Lazer は個別設定）</value>
+  </data>
+  <data name="Sync_LazerOverrideTitle" xml:space="preserve">
+    <value>osu!lazer 用に個別設定する</value>
+  </data>
+  <data name="Sync_LazerOverrideDescription" xml:space="preserve">
+    <value>スライダー終端、Nightcore ビート、フィルター、MixSync を osu!lazer 専用に上書きします。</value>
+  </data>
+  <data name="Sync_LazerUsingSharedNotice" xml:space="preserve">
+    <value>現在は osu!stable と共通のヒットサウンド・フィルター・MixSync 設定を使用しています。</value>
+  </data>
+  <data name="Sync_EditSharedSettings" xml:space="preserve">
+    <value>共通設定を編集</value>
+  </data>
+  <data name="Sync_CopyFromShared" xml:space="preserve">
+    <value>共通設定をコピー</value>
+  </data>
+  <data name="Sync_LazerMixSync" xml:space="preserve">
+    <value>osu!lazer MixSync モード</value>
+  </data>
+  <data name="Sync_LazerMixSyncDescription" xml:space="preserve">
+    <value>osu!lazer 同期時にソフトウェアミキシングを有効にします。</value>
+  </data>
+  <data name="Sync_LazerOverrideBadge" xml:space="preserve">
+    <value>Lazer 個別設定</value>
+  </data>
+  <data name="Sync_LazerGeneralScanIntervalDescription" xml:space="preserve">
+    <value>値が低いほど osu!lazer の通常項目の更新が速くなります（最小 10 ms）。</value>
+  </data>
+  <data name="Sync_LazerNonInvasiveBadge" xml:space="preserve">
+    <value>非侵入 64-bit CoreCLR</value>
+  </data>
+  <data name="Audio_RealtimeApplied" xml:space="preserve">
+    <value>即時反映・再起動不要</value>
+  </data>
+  <data name="Settings_GameIntegration" xml:space="preserve">
+    <value>ゲームクライアント連携</value>
+  </data>
+  <data name="Settings_Configure" xml:space="preserve">
+    <value>設定へ</value>
+  </data>
+  <data name="Settings_NotConfigured" xml:space="preserve">
+    <value>未設定</value>
+  </data>
+  <data name="Dashboard_Paused" xml:space="preserve">
+    <value>一時停止中</value>
+  </data>
+  <data name="Wizard_ConnectSubtitle" xml:space="preserve">
+    <value>連携する osu! クライアントを選択してください（両方選択可）。検出された環境は自動でチェックされます。</value>
+  </data>
+  <data name="Wizard_SelectLazerData" xml:space="preserve">
+    <value>client.realm を含む osu!lazer データフォルダを選択</value>
+  </data>
+  <data name="Wizard_LazerDataFound" xml:space="preserve">
+    <value>データフォルダ: {0}</value>
+  </data>
+  <data name="Wizard_LazerDataNotFound" xml:space="preserve">
+    <value>client.realm が見つかりません。データフォルダを選択してください。</value>
+  </data>
+  <data name="Wizard_StableNotFound" xml:space="preserve">
+    <value>osu!stable が検出されていません。osu!.exe を選択してください。</value>
+  </data>
+  <data name="Wizard_ChooseDataFolder" xml:space="preserve">
+    <value>フォルダ選択</value>
+  </data>
+  <data name="Sync_SharedSummaryFormat" xml:space="preserve">
+    <value>終端: {0} ・ 有効フィルター数: {1}</value>
+  </data>
 </root>

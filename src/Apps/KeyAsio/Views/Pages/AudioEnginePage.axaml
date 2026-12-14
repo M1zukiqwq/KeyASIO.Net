@@ -6,8 +6,10 @@
   xmlns:converters="using:KeyAsio.Converters"
   xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
   xmlns:lang="clr-namespace:KeyAsio.Lang"
+  xmlns:localization="clr-namespace:KeyAsio.Application.Localization;assembly=KeyAsio.Application"
   xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:pans="using:KeyAsio.Core.Audio.SampleProviders.BalancePans"
   xmlns:suki="https://github.com/kikipoulet/SukiUI"
   xmlns:system="clr-namespace:System;assembly=System.Runtime"
   xmlns:vm="using:KeyAsio.ViewModels"
@@ -102,6 +104,111 @@
                 IsVisible="{Binding IsWasapi}">
                 <CheckBox IsChecked="{Binding IsExclusiveMode}" />
               </controls:SettingItem>
+            </StackPanel>
+          </suki:GroupBox>
+        </suki:GlassCard>
+
+        <!--  Audio Processing (Real-time DSP, shared across clients, does not require device restart)  -->
+        <suki:GlassCard>
+          <suki:GroupBox>
+            <suki:GroupBox.Header>
+              <DockPanel LastChildFill="False">
+                <TextBlock
+                  VerticalAlignment="Center"
+                  Text="{I18N {x:Static lang:SRKeys.Audio_Processing}}" />
+                <Panel
+                  VerticalAlignment="Center"
+                  DockPanel.Dock="Right">
+                  <Border
+                    Background="{DynamicResource SukiPrimaryColor}"
+                    CornerRadius="4"
+                    Opacity="0.12" />
+                  <TextBlock
+                    Margin="8,2"
+                    FontSize="11"
+                    FontWeight="SemiBold"
+                    Foreground="{DynamicResource SukiPrimaryColor}"
+                    Text="{I18N Audio_RealtimeApplied}" />
+                </Panel>
+              </DockPanel>
+            </suki:GroupBox.Header>
+            <StackPanel Spacing="{StaticResource SpacingMedium}">
+              <controls:SettingItem
+                Description="{I18N {x:Static lang:SRKeys.Audio_LimiterDescription}}"
+                Header="{I18N {x:Static lang:SRKeys.Audio_Limiter}}"
+                Icon="Equalizer">
+                <ComboBox
+                  MinWidth="{StaticResource SettingControlWidthMedium}"
+                  Classes="SettingItem"
+                  ItemsSource="{Binding AvailableLimiterTypes}"
+                  SelectedItem="{Binding AudioProcessing.LimiterType}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock>
+                        <TextBlock.Text>
+                          <MultiBinding Converter="{x:Static converters:EnumDescriptionConverter.Instance}">
+                            <Binding />
+                            <Binding Path="Version" Source="{x:Static localization:LocalizationService.Instance}" />
+                          </MultiBinding>
+                        </TextBlock.Text>
+                      </TextBlock>
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </controls:SettingItem>
+
+              <controls:SettingItem
+                Description="{I18N {x:Static lang:SRKeys.Sync_BalanceModeDescription}}"
+                Header="{I18N {x:Static lang:SRKeys.Sync_BalanceMode}}"
+                Icon="CallSplit">
+                <ComboBox
+                  MinWidth="{StaticResource SettingControlWidthMedium}"
+                  Classes="SettingItem"
+                  ItemsSource="{Binding AvailableBalanceModes}"
+                  SelectedItem="{Binding AudioProcessing.BalanceMode}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock>
+                        <TextBlock.Text>
+                          <MultiBinding Converter="{x:Static converters:EnumDescriptionConverter.Instance}">
+                            <Binding />
+                            <Binding Path="Version" Source="{x:Static localization:LocalizationService.Instance}" />
+                          </MultiBinding>
+                        </TextBlock.Text>
+                      </TextBlock>
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+              </controls:SettingItem>
+
+              <StackPanel IsVisible="{Binding AudioProcessing.BalanceMode, Converter={x:Static converters:EnumInequalityConverter.Instance}, ConverterParameter={x:Static pans:BalanceMode.Off}}">
+                <controls:SettingItem
+                  Margin="0,8,0,0"
+                  Header="{I18N {x:Static lang:SRKeys.Sync_StereoWidth}}"
+                  Icon="SurroundSound">
+                  <TextBlock
+                    FontWeight="Bold"
+                    Foreground="{DynamicResource SukiPrimaryColor}"
+                    Text="{Binding AudioProcessing.BalanceFactor, StringFormat='{}{0:0.00}'}" />
+                </controls:SettingItem>
+                <Slider
+                  Maximum="1"
+                  Minimum="0"
+                  TickFrequency="0.01"
+                  Value="{Binding AudioProcessing.BalanceFactor}" />
+                <Grid Margin="0,-10,0,0" ColumnDefinitions="Auto,*,Auto">
+                  <TextBlock Classes="SmallHeader" Text="{I18N {x:Static lang:SRKeys.Sync_WidthNarrow}}" />
+                  <TextBlock
+                    Grid.Column="1"
+                    HorizontalAlignment="Center"
+                    Classes="SmallHeader"
+                    Text="{I18N {x:Static lang:SRKeys.Sync_WidthNormal}}" />
+                  <TextBlock
+                    Grid.Column="2"
+                    Classes="SmallHeader"
+                    Text="{I18N {x:Static lang:SRKeys.Sync_WidthWide}}" />
+                </Grid>
+              </StackPanel>
             </StackPanel>
           </suki:GroupBox>
         </suki:GlassCard>

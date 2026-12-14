@@ -45,6 +45,7 @@ public class SyncSessionContext
     }
 
     public GameClientType ClientType { get; set; }
+    public bool IsConnected => ProcessId > 0 && OsuStatus is not (OsuMemoryStatus.NotRunning or OsuMemoryStatus.Unknown);
     public bool IsStarted
     {
         get => Volatile.Read(ref field);

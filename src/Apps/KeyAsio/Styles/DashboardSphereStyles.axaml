@@ -108,10 +108,12 @@
                   Foreground="{DynamicResource SukiText}"
                   Text="{TemplateBinding StatusText}" />
                 <TextBlock
+                  MaxWidth="170"
                   HorizontalAlignment="Center"
                   Classes="Caption"
-                  Opacity="0.6"
-                  Text="{Binding ProcessId, RelativeSource={RelativeSource TemplatedParent}, StringFormat='PID: {0}'}" />
+                  Opacity="0.65"
+                  Text="{TemplateBinding Subtitle}"
+                  TextTrimming="CharacterEllipsis" />
               </StackPanel>
             </Grid>
           </suki:GlassCard>

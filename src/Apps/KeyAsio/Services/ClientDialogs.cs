@@ -227,9 +227,21 @@ public sealed class ClientDialogs(ISukiDialogManager manager, ISukiToastManager 
                 targetDir);
         }
 
+        var clientLabel = snapshot.BlockedClientType switch
+        {
+            KeyAsio.Configuration.Models.GameClientType.Stable => "osu!stable",
+            KeyAsio.Configuration.Models.GameClientType.Lazer => "osu!lazer",
+            _ => "osu!"
+        };
+        var bodyText = UiText.Get("SyncPermissionAccessDeniedBody", snapshot.BlockedPid);
+        if (snapshot.BlockedClientType != null)
+        {
+            bodyText = $"[{clientLabel}] " + bodyText;
+        }
+
         return new SyncPermissionGuideContent(
             UiText.Get("SyncPermissionAccessDeniedTitle"),
-            UiText.Get("SyncPermissionAccessDeniedBody", snapshot.BlockedPid),
+            bodyText,
             null,
             null,
             targetDir);

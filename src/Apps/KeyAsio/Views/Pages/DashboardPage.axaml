@@ -7,10 +7,12 @@
   xmlns:converters="using:KeyAsio.Converters"
   xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
   xmlns:lang="clr-namespace:KeyAsio.Lang"
+  xmlns:localization="clr-namespace:KeyAsio.Application.Localization;assembly=KeyAsio.Application"
   xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
   xmlns:suki="https://github.com/kikipoulet/SukiUI"
   xmlns:vm="using:KeyAsio.ViewModels"
+  x:Name="Self"
   x:DataType="vm:DashboardViewModel"
   mc:Ignorable="d">
 
@@ -40,11 +42,28 @@
       Classes="Surface"
       IsVisible="{Binding Sync.EnableSync}">
       <DockPanel>
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+        <StackPanel
+          DockPanel.Dock="Right"
+          Orientation="Horizontal"
+          Spacing="8">
+          <Panel
+            VerticalAlignment="Center"
+            IsVisible="{Binding IsLazerMixOverrideActive}">
+            <Border
+              Background="#6C5CE7"
+              CornerRadius="4"
+              Opacity="0.16" />
+            <TextBlock
+              Margin="6,2"
+              FontSize="10"
+              FontWeight="Bold"
+              Foreground="#6C5CE7"
+              Text="{I18N Sync_LazerOverrideBadge}" />
+          </Panel>
           <controls:DashboardSwitch
             x:Name="MixSwitch"
             HasMixModeTag="{Binding PluginManager.HasMixModeTag}"
-            IsChecked="{Binding Sync.EnableMixSync}"
+            IsChecked="{Binding EffectiveMixSync}"
             IsCorrupt="{Binding PluginManager.ActivePlugin, Converter={x:Static ObjectConverters.IsNull}}"
             IsEnabled="{Binding PluginManager.IsMixSwitchEnabled}"
             IsPro="{Binding PluginManager.IsMixModeTagPro}"
@@ -60,6 +79,63 @@
             VerticalAlignment="Center"
             FontWeight="DemiBold"
             Text="{I18N {x:Static lang:SRKeys.Audio_EngineStatus}}" />
+
+          <!--  Active / Listening Client Badge  -->
+          <Panel x:Name="ClientStatusBadge" VerticalAlignment="Center">
+            <Border
+              Background="#E84393"
+              CornerRadius="10"
+              IsVisible="{Binding SyncDisplay.IsStableActive}"
+              Opacity="0.16" />
+            <Border
+              Background="#6C5CE7"
+              CornerRadius="10"
+              IsVisible="{Binding SyncDisplay.IsLazerActive}"
+              Opacity="0.16" />
+            <Border
+              Background="Gray"
+              CornerRadius="10"
+              IsVisible="{Binding !SyncDisplay.HasActiveClient}"
+              Opacity="0.14" />
+            <StackPanel
+              Margin="8,3"
+              Orientation="Horizontal"
+              Spacing="5">
+              <Ellipse
+                Width="6"
+                Height="6"
+                VerticalAlignment="Center"
+                Fill="#E84393"
+                IsVisible="{Binding SyncDisplay.IsStableActive}" />
+              <Ellipse
+                Width="6"
+                Height="6"
+                VerticalAlignment="Center"
+                Fill="#6C5CE7"
+                IsVisible="{Binding SyncDisplay.IsLazerActive}" />
+              <TextBlock
+                FontSize="11"
+                FontWeight="SemiBold"
+                Text="{Binding SyncDisplay.ClientBadgeText}" />
+            </StackPanel>
+          </Panel>
+
+          <!--  Lazer Custom Playback Rate Pill  -->
+          <Panel
+            VerticalAlignment="Center"
+            IsVisible="{Binding SyncDisplay.ShowPlaybackRate}">
+            <Border
+              Background="#6C5CE7"
+              CornerRadius="4"
+              Opacity="0.16" />
+            <TextBlock
+              Margin="6,2"
+              FontFamily="Consolas"
+              FontSize="11"
+              FontWeight="Bold"
+              Foreground="#6C5CE7"
+              Text="{Binding SyncDisplay.PlaybackRateText}" />
+          </Panel>
         </StackPanel>
       </DockPanel>
     </suki:GlassCard>
@@ -113,7 +189,8 @@
       IsActive="{Binding SyncDisplay.OsuStatus, Converter={StaticResource OsuStatusToActiveBoolConverter}}"
       IsVisible="{Binding Sync.EnableSync}"
       ProcessId="{Binding SyncDisplay.ProcessId}"
-      StatusText="{Binding SyncDisplay.SyncedStatusText}" />
+      StatusText="{Binding SyncDisplay.SyncedStatusText}"
+      Subtitle="{Binding SyncDisplay.SphereSubtitle}" />
 
     <!--  Legacy Mode Hint  -->
     <StackPanel
@@ -139,6 +216,33 @@
         Text="{I18N {x:Static lang:SRKeys.Settings_LegacyModeDescription}}"
         TextAlignment="Center"
         TextWrapping="Wrap" />
+      <StackPanel
+        Margin="0,8,0,0"
+        HorizontalAlignment="Center"
+        Orientation="Horizontal"
+        Spacing="10">
+        <TextBlock
+          VerticalAlignment="Center"
+          Classes="Label"
+          Text="{I18N KeyOnlySkinSource_Label}" />
+        <ComboBox
+          MinWidth="190"
+          ItemsSource="{Binding AvailableKeyOnlySkinSources}"
+          SelectedItem="{Binding Sync.KeyOnlySkinSource}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate>
+              <TextBlock>
+                <TextBlock.Text>
+                  <MultiBinding Converter="{x:Static converters:EnumDescriptionConverter.Instance}">
+                    <Binding />
+                    <Binding Path="Version" Source="{x:Static localization:LocalizationService.Instance}" />
+                  </MultiBinding>
+                </TextBlock.Text>
+              </TextBlock>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </StackPanel>
     </StackPanel>
     <!--  Bottom: Stats & Quick Keys  -->
     <StackPanel
@@ -150,7 +254,45 @@
         <suki:GlassCard Classes="Surface" IsVisible="{Binding Sync.EnableSync}">
           <Grid RowDefinitions="Auto,*">
             <DockPanel LastChildFill="False">
-              <TextBlock FontWeight="Bold" Text="{I18N {x:Static lang:SRKeys.Dashboard_SyncStatus}}" />
+              <TextBlock
+                VerticalAlignment="Center"
+                FontWeight="Bold"
+                Text="{I18N {x:Static lang:SRKeys.Dashboard_SyncStatus}}" />
+              <StackPanel
+                VerticalAlignment="Center"
+                DockPanel.Dock="Right"
+                Orientation="Horizontal"
+                Spacing="6">
+                <Panel IsVisible="{Binding SyncDisplay.IsExplicitPaused}">
+                  <Border
+                    Background="Orange"
+                    CornerRadius="4"
+                    Opacity="0.16" />
+                  <TextBlock
+                    Margin="6,2"
+                    FontSize="10"
+                    FontWeight="Bold"
+                    Foreground="Orange"
+                    Text="{I18N Dashboard_Paused}" />
+                </Panel>
+                <Panel IsVisible="{Binding SyncDisplay.HasActiveClient}">
+                  <Border
+                    Background="#E84393"
+                    CornerRadius="4"
+                    IsVisible="{Binding SyncDisplay.IsStableActive}"
+                    Opacity="0.16" />
+                  <Border
+                    Background="#6C5CE7"
+                    CornerRadius="4"
+                    IsVisible="{Binding SyncDisplay.IsLazerActive}"
+                    Opacity="0.16" />
+                  <TextBlock
+                    Margin="6,2"
+                    FontSize="10"
+                    FontWeight="Bold"
+                    Text="{Binding SyncDisplay.ActiveClientDisplayName}" />
+                </Panel>
+              </StackPanel>
             </DockPanel>
 
             <Grid
@@ -173,10 +315,19 @@
                   Margin="0,0,0,5"
                   Classes="Label"
                   Text="{I18N {x:Static lang:SRKeys.Dashboard_PlayTime}}" />
-                <TextBlock
-                  FontFamily="Consolas"
-                  FontWeight="DemiBold"
-                  Text="{Binding SyncDisplay.PlayTime, Converter={StaticResource IntMillisecond2TimeSpanConverter}}" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <TextBlock
+                    FontFamily="Consolas"
+                    FontWeight="DemiBold"
+                    Text="{Binding SyncDisplay.PlayTime, Converter={StaticResource IntMillisecond2TimeSpanConverter}}" />
+                  <TextBlock
+                    FontFamily="Consolas"
+                    FontSize="12"
+                    FontWeight="SemiBold"
+                    Foreground="#6C5CE7"
+                    IsVisible="{Binding SyncDisplay.ShowPlaybackRate}"
+                    Text="{Binding SyncDisplay.PlaybackRateText}" />
+                </StackPanel>
               </StackPanel>
               <StackPanel Grid.Column="2">
                 <TextBlock

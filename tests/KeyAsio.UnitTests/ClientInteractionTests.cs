@@ -55,7 +55,8 @@ public sealed class ClientInteractionTests
         public Client()
         {
             Settings.Audio.PlaybackDevice = Wasapi;
-            Settings.Paths.OsuFolderPath = Directory.FullName;
+            Settings.Sync.Stable.InstallDirectory = Directory.FullName;
+            Settings.Sync.Lazer.Enabled = false;
             File.WriteAllText(Path.Combine(Directory.FullName, "osu!.exe"), "");
             Devices.Setup(d => d.GetCachedAvailableDevicesAsync()).ReturnsAsync([Wasapi, Asio]);
             Playback.Engine.SetupProperty(x => x.MainVolume);
@@ -110,14 +111,14 @@ public sealed class ClientInteractionTests
         Assert.Equal(consent == true, wizard.EnableCrashReport);
         Assert.False(wizard.PreviousCommand.CanExecute(null));
         wizard.EnableCrashReport = consent != true;
-        wizard.AllowAutoLoadSkins = true;
+        wizard.StableAllowAutoLoadSkins = true;
         wizard.PresetSelectionViewModel.SelectPreset(wizard.PresetSelectionViewModel.Presets.Last());
         wizard.SkipCommand.Execute(null);
         await wizard.CloseAsync();
         var saved = c.Read();
         Assert.Equal(consent, saved.Logging.EnableErrorReporting);
         Assert.False(saved.General.IsFirstRun);
-        Assert.False(saved.Paths.AllowAutoLoadSkins);
+        Assert.False(saved.Sync.Stable.AllowAutoLoadSkins);
         Assert.Equal(PresetMode.Fast, new PresetManager(saved).GetCurrentPresetMode());
         Assert.Empty(c.Playback.Events);
     }
@@ -336,21 +337,21 @@ public sealed class ClientInteractionTests
         {
             Dispatcher.UIThread.RunJobs();
             var state = c.Get<ApplicationState>();
-            var combo = page.GetVisualDescendants().OfType<ComboBox>().First(x => x.ItemsSource == state.Skins);
+            var combo = page.GetVisualDescendants().OfType<ComboBox>().First(x => x.ItemsSource == state.StableSkins);
             var custom = new SkinDescription("My Skin", "FolderA", "A", null);
-            state.Skins.Add(custom);
+            state.StableSkins.Add(custom);
             combo.SetCurrentValue(ComboBox.SelectedItemProperty, custom);
             Assert.True(await c.Get<SettingsManager>().FlushAsync());
-            Assert.Equal(custom.FolderName, c.Read().Paths.SelectedSkinNameStable);
+            Assert.Equal(custom.FolderName, c.Read().Sync.Stable.SelectedSkinName);
             for (var i = 0; i < 2; i++)
             {
-                var publish = typeof(SkinManager).GetMethod("PublishSkinListAsync",
-                    BindingFlags.NonPublic | BindingFlags.Instance)!;
-                await (Task)publish.Invoke(manager, [new List<SkinDescription> { SkinDescription.Internal, custom },
-                    c.Get<SyncSessionContext>().ClientType, CancellationToken.None])!;
+                await manager.PublishSkinListAsync(
+                    new List<SkinDescription> { SkinDescription.Internal, custom },
+                    KeyAsio.Configuration.Models.GameClientType.Stable,
+                    CancellationToken.None);
                 Dispatcher.UIThread.RunJobs();
                 Assert.True(await c.Get<SettingsManager>().FlushAsync());
-                Assert.Equal(custom.FolderName, c.Read().Paths.SelectedSkinNameStable);
+                Assert.Equal(custom.FolderName, c.Read().Sync.Stable.SelectedSkinName);
                 Assert.Same(custom, combo.SelectedItem);
             }
         }
@@ -582,7 +583,7 @@ public sealed class ClientInteractionTests
     {
         using var c = new Client();
         var invalidPath = Path.Combine(c.Directory.FullName, "missing");
-        c.Settings.Paths.OsuFolderPath = invalidPath;
+        c.Settings.Sync.Stable.InstallDirectory = invalidPath;
         var wizard = c.Get<WizardViewModel>();
         await wizard.NextCommand.ExecuteAsync(null);
         await wizard.NextCommand.ExecuteAsync(null);
@@ -590,7 +591,7 @@ public sealed class ClientInteractionTests
         Assert.False(wizard.NextCommand.CanExecute(null));
         wizard.SkipCommand.Execute(null);
         await wizard.CloseAsync();
-        Assert.Equal(invalidPath, c.Settings.Paths.OsuFolderPath);
+        Assert.Equal(invalidPath, c.Settings.Sync.Stable.InstallDirectory);
         Assert.False(wizard.NextCommand.CanExecute(null));
     }
 

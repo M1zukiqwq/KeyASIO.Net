@@ -13,15 +13,65 @@ public class ApplicationState : ViewModelBase, IPlaybackRuntimeState
         AppSettings = appSettings;
     }
 
-    public ObservableRangeCollection<SkinDescription> Skins { get; } = [SkinDescription.Internal];
+    public ObservableRangeCollection<SkinDescription> StableSkins { get; } = [SkinDescription.Internal];
 
-    public SkinDescription? SelectedSkin
+    public ObservableRangeCollection<SkinDescription> LazerSkins { get; } = [SkinDescription.Internal];
+
+    public SkinDescription? SelectedStableSkin
     {
         get;
         set
         {
             if (!SetField(ref field, value)) return;
+            if (ActiveClientType == GameClientType.Stable)
+            {
+                OnPropertyChanged(nameof(SelectedSkin));
+                OnPropertyChanged(nameof(SelectedSkinFolder));
+                SelectedSkinChanged?.Invoke();
+            }
+        }
+    } = SkinDescription.Internal;
+
+    public SkinDescription? SelectedLazerSkin
+    {
+        get;
+        set
+        {
+            if (!SetField(ref field, value)) return;
+            if (ActiveClientType == GameClientType.Lazer)
+            {
+                OnPropertyChanged(nameof(SelectedSkin));
+                OnPropertyChanged(nameof(SelectedSkinFolder));
+                SelectedSkinChanged?.Invoke();
+            }
+        }
+    } = SkinDescription.Internal;
+
+    public GameClientType ActiveClientType
+    {
+        get;
+        set
+        {
+            if (!SetField(ref field, value)) return;
+            OnPropertyChanged(nameof(Skins));
+            OnPropertyChanged(nameof(SelectedSkin));
+            OnPropertyChanged(nameof(SelectedSkinFolder));
             SelectedSkinChanged?.Invoke();
+        }
+    } = GameClientType.Stable;
+
+    public ObservableRangeCollection<SkinDescription> Skins =>
+        ActiveClientType == GameClientType.Lazer ? LazerSkins : StableSkins;
+
+    public SkinDescription? SelectedSkin
+    {
+        get => ActiveClientType == GameClientType.Lazer ? SelectedLazerSkin : SelectedStableSkin;
+        set
+        {
+            if (ActiveClientType == GameClientType.Lazer)
+                SelectedLazerSkin = value;
+            else
+                SelectedStableSkin = value;
         }
     }
 

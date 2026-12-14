@@ -157,13 +157,14 @@ public class ManiaHitsoundSequencer : IHitsoundSequencer
     public void FillAudioList(IReadOnlyList<PlaybackEvent> nodeList, List<SampleEvent> keyList,
         List<PlaybackEvent> playbackList)
     {
+        var filters = _appSettings.Sync.GetEffectiveFilters(_syncSessionContext.ClientType);
         foreach (var hitsoundNode in nodeList)
         {
             if (hitsoundNode is not SampleEvent playableNode) continue;
 
             if (playableNode.Layer is SampleLayer.Sampling)
             {
-                if (!_appSettings.Sync.Filters.DisableStoryboardSamples)
+                if (!filters.DisableStoryboardSamples)
                 {
                     playbackList.Add(playableNode);
                 }

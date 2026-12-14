@@ -86,21 +86,29 @@
       </suki:GlassCard>
 
       <suki:GlassCard>
-        <suki:GroupBox Header="{I18N {x:Static lang:SRKeys.Settings_Environment}}">
-          <StackPanel Spacing="15">
-            <TextBlock Text="{I18N {x:Static lang:SRKeys.Settings_OsuFolderPath}}" />
-            <Grid ColumnDefinitions="*, Auto">
-              <TextBox Margin="0,0,10,0" Text="{Binding Paths.OsuFolderPath, UpdateSourceTrigger=LostFocus}" />
+        <suki:GroupBox Header="{I18N Settings_GameIntegration}">
+          <StackPanel Spacing="12">
+            <controls:SettingItem
+              Description="{Binding StableSummaryText}"
+              Header="{I18N Client_Stable}"
+              Icon="GamepadVariant">
               <Button
-                Grid.Column="1"
-                Width="35"
-                Height="35"
-                Padding="0"
                 Classes="Flat"
-                Click="OnBrowseOsuFolderClick">
-                <materialIcons:MaterialIcon Kind="FolderOpen" />
-              </Button>
-            </Grid>
+                Command="{Binding ConfigureStableCommand}"
+                Content="{I18N Settings_Configure}" />
+            </controls:SettingItem>
+
+            <Separator Classes="Section" />
+
+            <controls:SettingItem
+              Description="{Binding LazerSummaryText}"
+              Header="{I18N Client_Lazer}"
+              Icon="RocketLaunchOutline">
+              <Button
+                Classes="Flat"
+                Command="{Binding ConfigureLazerCommand}"
+                Content="{I18N Settings_Configure}" />
+            </controls:SettingItem>
           </StackPanel>
         </suki:GroupBox>
       </suki:GlassCard>

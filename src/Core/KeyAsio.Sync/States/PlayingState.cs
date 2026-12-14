@@ -18,6 +18,7 @@ public class PlayingState : IGameState
     private static readonly long s_hitsoundSyncIntervalTicks = Stopwatch.Frequency / 1000; // 1000hz
 
     private readonly ILogger<PlayingState> _logger;
+    private readonly AppSettings _appSettings;
     private readonly IPlaybackEngine _playbackEngine;
     private readonly BeatmapHitsoundLoader _beatmapHitsoundLoader;
     private readonly SfxPlaybackService _sfxPlaybackService;
@@ -27,7 +28,6 @@ public class PlayingState : IGameState
     private readonly List<PlaybackInfo> _playbackBuffer = new(64);
 
     private long _lastHitsoundSyncTimestamp;
-    private bool _disableComboBreakSfx;
     private bool? _lastIsReplay;
     private bool _wasAudioPaused;
     private int? _lastMemoryTime;
@@ -44,21 +44,13 @@ public class PlayingState : IGameState
         GameplayAudioService gameplayAudioService)
     {
         _logger = logger;
+        _appSettings = appSettings;
         _playbackEngine = playbackEngine;
         _beatmapHitsoundLoader = beatmapHitsoundLoader;
         _sfxPlaybackService = sfxPlaybackService;
         _runtimeState = runtimeState;
         _gameplaySessionManager = gameplaySessionManager;
         _gameplayAudioService = gameplayAudioService;
-
-        _disableComboBreakSfx = appSettings.Sync.Filters.DisableComboBreakSfx;
-        appSettings.Sync.Filters.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(AppSettings.Sync.Filters.DisableComboBreakSfx))
-            {
-                _disableComboBreakSfx = appSettings.Sync.Filters.DisableComboBreakSfx;
-            }
-        };
     }
 
     public Task EnterAsync(SyncSessionContext ctx, OsuMemoryStatus from) => LoadBeatmapAsync(ctx.Beatmap);
@@ -148,7 +140,7 @@ public class PlayingState : IGameState
 
     public void OnComboChanged(SyncSessionContext ctx, int oldCombo, int newCombo)
     {
-        if (_disableComboBreakSfx) return;
+        if (_appSettings.Sync.GetEffectiveFilters(ctx.ClientType).DisableComboBreakSfx) return;
         if (!ctx.IsStarted) return;
         if (!ShouldPlayComboBreak(ctx.ClientType, ctx.Score, oldCombo, newCombo)) return;
 

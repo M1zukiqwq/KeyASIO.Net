@@ -1063,4 +1063,220 @@
 2. 如果必须以管理员身份运行 osu!，请同样以管理员身份运行 KeyASIO，保持两者权限级别一致。
 3. 检查安全软件或沙箱是否拦截了 KeyASIO 访问 osu! 进程，如有拦截请将其加入白名单后重试。</value>
   </data>
+  <data name="Client_Stable" xml:space="preserve">
+    <value>osu!stable</value>
+  </data>
+  <data name="Client_Lazer" xml:space="preserve">
+    <value>osu!lazer</value>
+  </data>
+  <data name="KeyOnlySkinSource_Label" xml:space="preserve">
+    <value>按键音皮肤来源</value>
+  </data>
+  <data name="KeyOnlySkinSource_Internal" xml:space="preserve">
+    <value>内置军鼓</value>
+  </data>
+  <data name="KeyOnlySkinSource_Stable" xml:space="preserve">
+    <value>使用 osu!stable 当前皮肤</value>
+  </data>
+  <data name="KeyOnlySkinSource_Lazer" xml:space="preserve">
+    <value>使用 osu!lazer 当前皮肤</value>
+  </data>
+  <data name="Sync_MasterControl" xml:space="preserve">
+    <value>同步总控</value>
+  </data>
+  <data name="Sync_EnableSync" xml:space="preserve">
+    <value>启用游戏同步</value>
+  </data>
+  <data name="Sync_EnableSyncDescription" xml:space="preserve">
+    <value>关闭后将进入传统模式（仅响应原始按键）。</value>
+  </data>
+  <data name="Sync_PreferredClient" xml:space="preserve">
+    <value>双端同时运行时优先</value>
+  </data>
+  <data name="Sync_PreferredClientDescription" xml:space="preserve">
+    <value>当 osu!stable 与 osu!lazer 同时开启时，优先同步的客户端。</value>
+  </data>
+  <data name="Sync_ClientRunning" xml:space="preserve">
+    <value>已同步</value>
+  </data>
+  <data name="Sync_ClientIdle" xml:space="preserve">
+    <value>未运行</value>
+  </data>
+  <data name="Sync_ClientDisabled" xml:space="preserve">
+    <value>已停用</value>
+  </data>
+  <data name="Sync_ListeningBoth" xml:space="preserve">
+    <value>监听: Stable · Lazer</value>
+  </data>
+  <data name="Sync_ListeningStableOnly" xml:space="preserve">
+    <value>监听: 仅 Stable</value>
+  </data>
+  <data name="Sync_ListeningLazerOnly" xml:space="preserve">
+    <value>监听: 仅 Lazer</value>
+  </data>
+  <data name="Sync_ListeningNone" xml:space="preserve">
+    <value>未启用任何客户端</value>
+  </data>
+  <data name="Sync_StableIntegration" xml:space="preserve">
+    <value>osu!stable 集成与目录</value>
+  </data>
+  <data name="Sync_EnableStable" xml:space="preserve">
+    <value>启用 osu!stable 监听</value>
+  </data>
+  <data name="Sync_StableDirectory" xml:space="preserve">
+    <value>安装目录</value>
+  </data>
+  <data name="Sync_StableDirectoryDescription" xml:space="preserve">
+    <value>包含 osu!.exe、osu!gameplay.dll 与 Skins/ 的目录。</value>
+  </data>
+  <data name="Sync_AutoDetect" xml:space="preserve">
+    <value>自动检测</value>
+  </data>
+  <data name="Sync_AutoDetectNotFound" xml:space="preserve">
+    <value>未自动检测到 osu!stable 安装目录。</value>
+  </data>
+  <data name="Sync_Browse" xml:space="preserve">
+    <value>浏览</value>
+  </data>
+  <data name="Sync_RestoreAuto" xml:space="preserve">
+    <value>恢复自动</value>
+  </data>
+  <data name="Sync_ReloadSkins" xml:space="preserve">
+    <value>刷新皮肤</value>
+  </data>
+  <data name="Sync_ReloadMemoryRules" xml:space="preserve">
+    <value>重载规则</value>
+  </data>
+  <data name="Sync_RulesReloaded" xml:space="preserve">
+    <value>已重新加载 osu!stable 内存规则。</value>
+  </data>
+  <data name="Sync_StatusOk" xml:space="preserve">
+    <value>已就绪</value>
+  </data>
+  <data name="Sync_StatusMissing" xml:space="preserve">
+    <value>未找到</value>
+  </data>
+  <data name="Sync_BadgeGameplayDll" xml:space="preserve">
+    <value>osu!gameplay.dll</value>
+  </data>
+  <data name="Sync_BadgeSkinsDir" xml:space="preserve">
+    <value>Skins 目录</value>
+  </data>
+  <data name="Sync_BadgeClientRealm" xml:space="preserve">
+    <value>client.realm</value>
+  </data>
+  <data name="Sync_BadgeLazerResources" xml:space="preserve">
+    <value>内置皮肤音效</value>
+  </data>
+  <data name="Sync_LazerIntegration" xml:space="preserve">
+    <value>osu!lazer 集成与目录</value>
+  </data>
+  <data name="Sync_EnableLazer" xml:space="preserve">
+    <value>启用 osu!lazer 监听</value>
+  </data>
+  <data name="Sync_LazerDataDirectory" xml:space="preserve">
+    <value>数据目录（client.realm / 用户皮肤）</value>
+  </data>
+  <data name="Sync_LazerDataDirectoryDescription" xml:space="preserve">
+    <value>留空则自动通过 %AppData%\osu\storage.ini 识别。</value>
+  </data>
+  <data name="Sync_LazerExeDirectory" xml:space="preserve">
+    <value>程序目录（内置皮肤音效）</value>
+  </data>
+  <data name="Sync_LazerExeDirectoryDescription" xml:space="preserve">
+    <value>留空则自动追踪运行进程或默认安装目录。</value>
+  </data>
+  <data name="Sync_AutoPathWatermark" xml:space="preserve">
+    <value>自动: {0}</value>
+  </data>
+  <data name="Sync_AutoPathNotFound" xml:space="preserve">
+    <value>自动（暂未检测到）</value>
+  </data>
+  <data name="Sync_StableSkinDescription" xml:space="preserve">
+    <value>从 osu!stable 安装目录的 Skins/ 文件夹加载。</value>
+  </data>
+  <data name="Sync_LazerSkinDescription" xml:space="preserve">
+    <value>包含 5 套官方内置皮肤，以及从 client.realm 只读快照加载的用户皮肤。</value>
+  </data>
+  <data name="Sync_AutoLoadLazerSkins" xml:space="preserve">
+    <value>自动加载 client.realm 用户皮肤</value>
+  </data>
+  <data name="Sync_AutoLoadLazerSkinsDescription" xml:space="preserve">
+    <value>关闭后仍保留 argon、triangles、classic 等 5 套官方内置皮肤。</value>
+  </data>
+  <data name="Sync_GameplayAndFilters" xml:space="preserve">
+    <value>打击音与音频过滤</value>
+  </data>
+  <data name="Sync_ScopeSharedBadge" xml:space="preserve">
+    <value>双端共用</value>
+  </data>
+  <data name="Sync_ScopeStableOnlyBadge" xml:space="preserve">
+    <value>仅 osu!stable（Lazer 已单独配置）</value>
+  </data>
+  <data name="Sync_LazerOverrideTitle" xml:space="preserve">
+    <value>为 osu!lazer 单独配置</value>
+  </data>
+  <data name="Sync_LazerOverrideDescription" xml:space="preserve">
+    <value>为 osu!lazer 独立设置滑条尾音、强制 Nightcore 节拍、音频过滤器与 MixSync 混音模式。</value>
+  </data>
+  <data name="Sync_LazerUsingSharedNotice" xml:space="preserve">
+    <value>当前与 osu!stable 共用通用打击音、过滤器与混音设置。</value>
+  </data>
+  <data name="Sync_EditSharedSettings" xml:space="preserve">
+    <value>编辑通用设置</value>
+  </data>
+  <data name="Sync_CopyFromShared" xml:space="preserve">
+    <value>同步通用值</value>
+  </data>
+  <data name="Sync_LazerMixSync" xml:space="preserve">
+    <value>osu!lazer 混音模式 (MixSync)</value>
+  </data>
+  <data name="Sync_LazerMixSyncDescription" xml:space="preserve">
+    <value>同步 osu!lazer 时启用软件混音。</value>
+  </data>
+  <data name="Sync_LazerOverrideBadge" xml:space="preserve">
+    <value>Lazer 独立设置</value>
+  </data>
+  <data name="Sync_LazerGeneralScanIntervalDescription" xml:space="preserve">
+    <value>数值越低，osu!lazer 常规字段更新越及时（最低 10 ms）。</value>
+  </data>
+  <data name="Sync_LazerNonInvasiveBadge" xml:space="preserve">
+    <value>非侵入式 64 位 CoreCLR</value>
+  </data>
+  <data name="Audio_RealtimeApplied" xml:space="preserve">
+    <value>实时生效 · 无需重启设备</value>
+  </data>
+  <data name="Settings_GameIntegration" xml:space="preserve">
+    <value>游戏客户端集成</value>
+  </data>
+  <data name="Settings_Configure" xml:space="preserve">
+    <value>前往配置</value>
+  </data>
+  <data name="Settings_NotConfigured" xml:space="preserve">
+    <value>未配置</value>
+  </data>
+  <data name="Dashboard_Paused" xml:space="preserve">
+    <value>已暂停</value>
+  </data>
+  <data name="Wizard_ConnectSubtitle" xml:space="preserve">
+    <value>可单选或同时配置双端，已检测到的客户端会自动勾选。</value>
+  </data>
+  <data name="Wizard_SelectLazerData" xml:space="preserve">
+    <value>请选择包含 client.realm 的 osu!lazer 数据目录</value>
+  </data>
+  <data name="Wizard_LazerDataFound" xml:space="preserve">
+    <value>数据目录：{0}</value>
+  </data>
+  <data name="Wizard_LazerDataNotFound" xml:space="preserve">
+    <value>未找到 client.realm，请手动选择 osu!lazer 数据目录。</value>
+  </data>
+  <data name="Wizard_StableNotFound" xml:space="preserve">
+    <value>暂未检测到 osu!stable，可手动选择 osu!.exe。</value>
+  </data>
+  <data name="Wizard_ChooseDataFolder" xml:space="preserve">
+    <value>选择数据目录</value>
+  </data>
+  <data name="Sync_SharedSummaryFormat" xml:space="preserve">
+    <value>尾音：{0} · 已启用过滤项：{1}</value>
+  </data>
 </root>

@@ -80,7 +80,9 @@ public class CatchHitsoundSequencer : IHitsoundSequencer
     {
         // Use logic similar to Standard mode
         var secondaryCache = new List<SampleEvent>();
-        var options = _appSettings.Sync;
+        var clientType = _syncSessionContext.ClientType;
+        var filters = _appSettings.Sync.GetEffectiveFilters(clientType);
+        var tailBehavior = _appSettings.Sync.GetEffectiveTailPlaybackBehavior(clientType);
 
         foreach (var hitsoundNode in nodeList)
         {
@@ -89,7 +91,7 @@ public class CatchHitsoundSequencer : IHitsoundSequencer
                 if (hitsoundNode is ControlEvent controlEvent &&
                     controlEvent.ControlEventType != ControlEventType.Balance &&
                     controlEvent.ControlEventType != ControlEventType.None &&
-                    !options.Filters.DisableSliderTicksAndSlides)
+                    !filters.DisableSliderTicksAndSlides)
                 {
                     playbackList.Add(controlEvent);
                 }
@@ -105,13 +107,13 @@ public class CatchHitsoundSequencer : IHitsoundSequencer
                     keyList.Add(playableNode);
                     break;
                 case SampleLayer.Secondary:
-                    if (options.Playback.TailPlaybackBehavior == SliderTailPlaybackBehavior.Normal)
+                    if (tailBehavior == SliderTailPlaybackBehavior.Normal)
                         playbackList.Add(playableNode);
-                    else if (options.Playback.TailPlaybackBehavior == SliderTailPlaybackBehavior.KeepReverse)
+                    else if (tailBehavior == SliderTailPlaybackBehavior.KeepReverse)
                         secondaryCache.Add(playableNode);
                     break;
                 case SampleLayer.Sampling:
-                    if (!options.Filters.DisableStoryboardSamples)
+                    if (!filters.DisableStoryboardSamples)
                     {
                         playbackList.Add(playableNode);
                     }
@@ -126,7 +128,7 @@ public class CatchHitsoundSequencer : IHitsoundSequencer
         {
             if (secondaryCache.Count > 0)
             {
-                if (options.Playback.TailPlaybackBehavior == SliderTailPlaybackBehavior.KeepReverse)
+                if (tailBehavior == SliderTailPlaybackBehavior.KeepReverse)
                 {
                     playbackList.AddRange(secondaryCache);
                 }

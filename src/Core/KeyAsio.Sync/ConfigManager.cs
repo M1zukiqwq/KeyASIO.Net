@@ -22,8 +22,9 @@ internal class ConfigManager
 
     public void ReadConfigs()
     {
-        if (_appSettings.Paths.OsuFolderPath == null) return;
-        var cfgFile = Path.Combine(_appSettings.Paths.OsuFolderPath, GetUserConfigFilename(Environment.UserName));
+        var osuFolder = _appSettings.Sync.Stable.InstallDirectory;
+        if (string.IsNullOrWhiteSpace(osuFolder)) return;
+        var cfgFile = Path.Combine(osuFolder, GetUserConfigFilename(Environment.UserName));
         using var fs = File.Open(cfgFile, FileMode.Open, FileAccess.Read, FileShare.Read);
         using var sr = new StreamReader(fs);
 

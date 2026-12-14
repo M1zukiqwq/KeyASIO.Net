@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.Versioning;
+using KeyAsio.Application.Services;
 using KeyAsio.Core.Memory;
 using Microsoft.Win32;
 
@@ -9,6 +10,30 @@ public static class OsuLocator
 {
     public const string LazerExeName = OsuProcessFilter.OsuProcessName;
     public const string LazerProcessName = OsuProcessFilter.OsuProcessName;
+
+    public static bool IsValidStableDirectory(string? directory) =>
+        !string.IsNullOrWhiteSpace(directory) &&
+        File.Exists(Path.Combine(directory, "osu!.exe")) &&
+        !File.Exists(Path.Combine(directory, "osu.Game.Resources.dll"));
+
+    public static bool HasStableGameplayResources(string? directory) =>
+        !string.IsNullOrWhiteSpace(directory) &&
+        File.Exists(Path.Combine(directory, "osu!gameplay.dll"));
+
+    public static bool HasStableSkinsDirectory(string? directory) =>
+        !string.IsNullOrWhiteSpace(directory) &&
+        Directory.Exists(Path.Combine(directory, "Skins"));
+
+    public static bool IsValidLazerExecutableDirectory(string? directory) =>
+        !string.IsNullOrWhiteSpace(directory) &&
+        File.Exists(Path.Combine(directory, "osu.Game.Resources.dll"));
+
+    public static bool IsValidLazerDataDirectory(string? directory) =>
+        !string.IsNullOrWhiteSpace(directory) &&
+        File.Exists(Path.Combine(directory, "client.realm"));
+
+    public static string? ResolveDefaultLazerDataDirectory() =>
+        LazerRealmSkinReader.ResolveDefaultLazerDataDirectory();
 
     [SupportedOSPlatform("windows")]
     public static string? FindFromRegistry()
@@ -20,6 +45,59 @@ public static class OsuLocator
         var path = parameters.Replace(" \"%1\"", "").Trim(' ', '"');
         var dir = Path.GetDirectoryName(Path.GetFullPath(path));
         return Directory.Exists(dir) ? dir : null;
+    }
+
+    [SupportedOSPlatform("windows")]
+    public static string? FindStableFromRegistry()
+    {
+        var dir = FindFromRegistry();
+        return IsValidStableDirectory(dir) ? dir : null;
+    }
+
+    /// <summary>
+    /// Finds the default installed osu!lazer executable directory (Velopack current/ or legacy Squirrel app-* folders).
+    /// </summary>
+    public static string? FindDefaultLazerExecutableDirectory()
+    {
+        try
+        {
+            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (!string.IsNullOrWhiteSpace(localAppData))
+            {
+                var lazerRoot = Path.Combine(localAppData, "osulazer");
+                var currentDir = Path.Combine(lazerRoot, "current");
+                if (IsValidLazerExecutableDirectory(currentDir))
+                {
+                    return currentDir;
+                }
+
+                if (Directory.Exists(lazerRoot))
+                {
+                    var latestAppDir = Directory.EnumerateDirectories(lazerRoot, "app-*")
+                        .OrderByDescending(static d => d, StringComparer.OrdinalIgnoreCase)
+                        .FirstOrDefault(IsValidLazerExecutableDirectory);
+                    if (latestAppDir != null)
+                    {
+                        return latestAppDir;
+                    }
+                }
+            }
+
+            if (OperatingSystem.IsWindows())
+            {
+                var regDir = FindFromRegistry();
+                if (IsValidLazerExecutableDirectory(regDir))
+                {
+                    return regDir;
+                }
+            }
+        }
+        catch
+        {
+            // Best-effort auto-detection only.
+        }
+
+        return null;
     }
 
     /// <summary>

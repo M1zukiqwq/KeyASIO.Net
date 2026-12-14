@@ -35,6 +35,15 @@ public class DashboardSphere : TemplatedControl
         set => SetValue(ProcessIdProperty, value);
     }
 
+    public static readonly StyledProperty<string?> SubtitleProperty =
+        AvaloniaProperty.Register<DashboardSphere, string?>(nameof(Subtitle));
+
+    public string? Subtitle
+    {
+        get => GetValue(SubtitleProperty);
+        set => SetValue(SubtitleProperty, value);
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);

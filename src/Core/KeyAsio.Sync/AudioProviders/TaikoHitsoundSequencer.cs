@@ -312,7 +312,9 @@ public class TaikoHitsoundSequencer : IHitsoundSequencer
         List<PlaybackEvent> playbackList)
     {
         var secondaryCache = new List<SampleEvent>();
-        var options = _appSettings.Sync;
+        var clientType = _syncSessionContext.ClientType;
+        var filters = _appSettings.Sync.GetEffectiveFilters(clientType);
+        var tailBehavior = _appSettings.Sync.GetEffectiveTailPlaybackBehavior(clientType);
 
         foreach (var hitsoundNode in nodeList)
         {
@@ -323,7 +325,7 @@ public class TaikoHitsoundSequencer : IHitsoundSequencer
                     controlNode.ControlEventType != ControlEventType.None &&
                     controlNode.ControlEventType != ControlEventType.LoopStart &&
                     controlNode.ControlEventType != ControlEventType.LoopStop &&
-                    !options.Filters.DisableSliderTicksAndSlides)
+                    !filters.DisableSliderTicksAndSlides)
                 {
                     playbackList.Add(controlNode);
                 }
@@ -339,17 +341,17 @@ public class TaikoHitsoundSequencer : IHitsoundSequencer
                     keyList.Add(playableNode);
                     break;
                 case SampleLayer.Secondary:
-                    if (options.Playback.TailPlaybackBehavior == SliderTailPlaybackBehavior.Normal)
+                    if (tailBehavior == SliderTailPlaybackBehavior.Normal)
                         playbackList.Add(playableNode);
-                    else if (options.Playback.TailPlaybackBehavior == SliderTailPlaybackBehavior.KeepReverse)
+                    else if (tailBehavior == SliderTailPlaybackBehavior.KeepReverse)
                         secondaryCache.Add(playableNode);
                     break;
                 case SampleLayer.Effects:
-                    if (!options.Filters.DisableSliderTicksAndSlides)
+                    if (!filters.DisableSliderTicksAndSlides)
                         playbackList.Add(playableNode);
                     break;
                 case SampleLayer.Sampling:
-                    if (!options.Filters.DisableStoryboardSamples)
+                    if (!filters.DisableStoryboardSamples)
                         playbackList.Add(playableNode);
                     break;
                 default:

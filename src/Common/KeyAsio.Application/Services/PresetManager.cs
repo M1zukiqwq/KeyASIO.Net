@@ -8,10 +8,33 @@ public enum PresetMode { Fast, Extreme }
 
 public sealed class PresetManager(AppSettings settings)
 {
-    public readonly record struct Values(LimiterType Limiter, BalanceMode Balance, int General, int Timing);
+    public readonly record struct Values(
+        LimiterType Limiter,
+        BalanceMode Balance,
+        int StableGeneral,
+        int StableTiming,
+        int LazerGeneral,
+        int LazerTiming)
+    {
+        public Values(LimiterType limiter, BalanceMode balance, int general, int timing)
+            : this(
+                limiter,
+                balance,
+                general,
+                timing,
+                Math.Max(AppSettingsSyncLazer.MinimumGeneralScanIntervalMs, general),
+                timing)
+        {
+        }
+    }
 
-    public Values Current => new(settings.Sync.Playback.LimiterType, settings.Sync.Playback.BalanceMode,
-        settings.Sync.Scanning.GeneralScanInterval, settings.Sync.Scanning.TimingScanInterval);
+    public Values Current => new(
+        settings.Sync.Playback.LimiterType,
+        settings.Sync.Playback.BalanceMode,
+        settings.Sync.Stable.GeneralScanInterval,
+        settings.Sync.Stable.TimingScanInterval,
+        settings.Sync.Lazer.GeneralScanInterval,
+        settings.Sync.Lazer.TimingScanInterval);
 
     public static Values For(PresetMode mode) => mode switch
     {
@@ -32,7 +55,11 @@ public sealed class PresetManager(AppSettings settings)
     {
         settings.Sync.Playback.LimiterType = values.Limiter;
         settings.Sync.Playback.BalanceMode = values.Balance;
-        settings.Sync.Scanning.GeneralScanInterval = values.General;
-        settings.Sync.Scanning.TimingScanInterval = values.Timing;
+        settings.Sync.Stable.GeneralScanInterval = values.StableGeneral;
+        settings.Sync.Stable.TimingScanInterval = values.StableTiming;
+        settings.Sync.Lazer.GeneralScanInterval = Math.Max(
+            AppSettingsSyncLazer.MinimumGeneralScanIntervalMs,
+            values.LazerGeneral);
+        settings.Sync.Lazer.TimingScanInterval = values.LazerTiming;
     }
 }

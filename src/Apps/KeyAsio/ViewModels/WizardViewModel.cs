@@ -4,8 +4,8 @@ using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KeyAsio.Application.Localization;
-using KeyAsio.Application.Utils;
 using KeyAsio.Application.Services;
+using KeyAsio.Application.Utils;
 using KeyAsio.Configuration;
 using KeyAsio.Core.Audio;
 using KeyAsio.Lang;
@@ -24,6 +24,8 @@ public sealed partial class WizardViewModel : ViewModelBase
     private Task _scanning = Task.CompletedTask;
     private bool _closed;
     private bool _privacyEdited;
+    private bool _stableChoiceEdited;
+    private bool _lazerChoiceEdited;
 
     public WizardViewModel(AppSettings settings, SettingsManager changes, PresetManager presets,
         WizardAudioConfigViewModel audio, PresetSelectionDialogViewModel preset, ClientDialogs dialogs)
@@ -35,8 +37,29 @@ public sealed partial class WizardViewModel : ViewModelBase
         WizardAudioConfigViewModel = audio;
         PresetSelectionViewModel = preset;
         preset.DismissOnSelect = preset.ShowCloseButton = false;
-        AllowAutoLoadSkins = settings.Paths.AllowAutoLoadSkins;
-        OsuFolderPath = settings.Paths.OsuFolderPath;
+
+        StableFolderPath = settings.Sync.Stable.InstallDirectory;
+        StableAllowAutoLoadSkins = settings.Sync.Stable.AllowAutoLoadSkins;
+
+        LazerDataDirectory = settings.Sync.Lazer.DataDirectory;
+        LazerExecutableDirectory = settings.Sync.Lazer.ExecutableDirectory;
+        LazerAllowAutoLoadSkins = settings.Sync.Lazer.AllowAutoLoadSkins;
+
+        var hasValidStable = IsStablePathValid;
+        var hasExplicitStable = !string.IsNullOrWhiteSpace(StableFolderPath);
+        var hasValidLazer = IsLazerDataValid;
+        var hasExplicitLazer = !string.IsNullOrWhiteSpace(LazerDataDirectory);
+
+        ConfigureStable = settings.Sync.Stable.Enabled && (hasExplicitStable || !hasValidLazer || hasValidStable);
+        ConfigureLazer = settings.Sync.Lazer.Enabled && (hasExplicitLazer || hasValidLazer);
+        if (!ConfigureStable && !ConfigureLazer)
+        {
+            ConfigureStable = true;
+        }
+
+        _stableChoiceEdited = false;
+        _lazerChoiceEdited = false;
+
         EnableCrashReport = settings.Logging.EnableErrorReporting == true;
         _privacyEdited = false;
         audio.PropertyChanged += (_, e) =>
@@ -62,25 +85,74 @@ public sealed partial class WizardViewModel : ViewModelBase
     public partial bool EnableCrashReport { get; set; }
 
     [ObservableProperty]
-    public partial bool AllowAutoLoadSkins { get; set; }
+    public partial bool ConfigureStable { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(OsuScanStatus))]
-    public partial string? OsuFolderPath { get; private set; }
+    public partial bool StableAllowAutoLoadSkins { get; set; }
 
-    public string OsuScanStatus => ValidFolder(OsuFolderPath)
-        ? UiText.Get("GameFound", OsuFolderPath) : UiText.Get("ScanningGame");
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsStablePathValid))]
+    [NotifyPropertyChangedFor(nameof(StableScanStatus))]
+    public partial string? StableFolderPath { get; set; }
 
-    private static bool ValidFolder(string? folder) =>
-        !string.IsNullOrWhiteSpace(folder) && File.Exists(Path.Combine(folder, "osu!.exe"));
+    [ObservableProperty]
+    public partial bool ConfigureLazer { get; set; }
+
+    [ObservableProperty]
+    public partial bool LazerAllowAutoLoadSkins { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EffectiveLazerDataDirectory))]
+    [NotifyPropertyChangedFor(nameof(IsLazerDataValid))]
+    [NotifyPropertyChangedFor(nameof(LazerScanStatus))]
+    public partial string? LazerDataDirectory { get; set; }
+
+    [ObservableProperty]
+    public partial string? LazerExecutableDirectory { get; set; }
+
+    public string? EffectiveLazerDataDirectory =>
+        !string.IsNullOrWhiteSpace(LazerDataDirectory)
+            ? LazerDataDirectory
+            : OsuLocator.ResolveDefaultLazerDataDirectory();
+
+    public bool IsStablePathValid => OsuLocator.IsValidStableDirectory(StableFolderPath);
+
+    public bool IsLazerDataValid => OsuLocator.IsValidLazerDataDirectory(EffectiveLazerDataDirectory);
+
+    public string StableScanStatus => IsStablePathValid
+        ? UiText.Get("GameFound", StableFolderPath)
+        : UiText.Get("Wizard_StableNotFound");
+
+    public string LazerScanStatus => IsLazerDataValid
+        ? UiText.Get("Wizard_LazerDataFound", EffectiveLazerDataDirectory)
+        : UiText.Get("Wizard_LazerDataNotFound");
+
+    private bool HasValidClientSelection =>
+        (ConfigureStable || ConfigureLazer) &&
+        (!ConfigureStable || IsStablePathValid) &&
+        (!ConfigureLazer || IsLazerDataValid);
 
     partial void OnEnableCrashReportChanged(bool value) => _privacyEdited = true;
     partial void OnIsBusyChanged(bool value) => UpdateNavigation();
+    partial void OnConfigureStableChanged(bool value)
+    {
+        _stableChoiceEdited = true;
+        UpdateNavigation();
+    }
+
+    partial void OnConfigureLazerChanged(bool value)
+    {
+        _lazerChoiceEdited = true;
+        UpdateNavigation();
+    }
+
+    partial void OnStableFolderPathChanged(string? value) => UpdateNavigation();
+    partial void OnLazerDataDirectoryChanged(string? value) => UpdateNavigation();
 
     partial void OnStepIndexChanged(int value)
     {
         StopScanning();
-        if (value == 2 && !ValidFolder(OsuFolderPath))
+        if (value == 2 && (!IsStablePathValid || !IsLazerDataValid))
         {
             _scan = new();
             _scanning = ScanAsync(_scanning, _scan.Token);
@@ -102,24 +174,63 @@ public sealed partial class WizardViewModel : ViewModelBase
         {
             while (!token.IsCancellationRequested)
             {
-                string? found = null;
+                string? foundStable = null;
+                string? foundLazerData = null;
+                string? foundLazerExe = null;
                 try
                 {
-                    found = await Task.Run(() => OsuLocator.FindFromRunningProcess()
-                        ?? OsuLocator.FindLazerExeDirectoryFromRunningProcess()
-                        ?? OsuLocator.FindFromRegistry(), token);
+                    (foundStable, foundLazerData, foundLazerExe) = await Task.Run(() =>
+                    {
+                        var stable = IsStablePathValid
+                            ? null
+                            : OsuLocator.FindFromRunningProcess()
+                              ?? (OperatingSystem.IsWindows() ? OsuLocator.FindStableFromRegistry() : null);
+
+                        var lazerData = IsLazerDataValid
+                            ? null
+                            : OsuLocator.ResolveDefaultLazerDataDirectory();
+
+                        var lazerExe = string.IsNullOrWhiteSpace(LazerExecutableDirectory)
+                            ? OsuLocator.FindLazerExeDirectoryFromRunningProcess()
+                              ?? OsuLocator.FindDefaultLazerExecutableDirectory()
+                            : null;
+
+                        return (stable, lazerData, lazerExe);
+                    }, token);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    // The game can exit during enumeration. Keep the manual picker available.
+                    // The game can exit during enumeration. Keep manual pickers available.
                 }
+
                 if (token.IsCancellationRequested || StepIndex != 2 || _closed) return;
-                if (ValidFolder(found))
+
+                if (string.IsNullOrWhiteSpace(StableFolderPath) && OsuLocator.IsValidStableDirectory(foundStable))
                 {
-                    OsuFolderPath = found;
-                    UpdateNavigation();
+                    StableFolderPath = foundStable;
+                    if (!_stableChoiceEdited) ConfigureStable = true;
+                }
+
+                if (string.IsNullOrWhiteSpace(LazerDataDirectory) && OsuLocator.IsValidLazerDataDirectory(foundLazerData))
+                {
+                    OnPropertyChanged(nameof(EffectiveLazerDataDirectory));
+                    OnPropertyChanged(nameof(IsLazerDataValid));
+                    OnPropertyChanged(nameof(LazerScanStatus));
+                    if (!_lazerChoiceEdited) ConfigureLazer = true;
+                }
+
+                if (string.IsNullOrWhiteSpace(LazerExecutableDirectory) &&
+                    OsuLocator.IsValidLazerExecutableDirectory(foundLazerExe))
+                {
+                    LazerExecutableDirectory = foundLazerExe;
+                }
+
+                UpdateNavigation();
+                if (IsStablePathValid && IsLazerDataValid)
+                {
                     return;
                 }
+
                 await Task.Delay(3000, token);
             }
         }
@@ -127,7 +238,7 @@ public sealed partial class WizardViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task BrowseOsuExecutable()
+    private async Task BrowseStableExecutable()
     {
         if (Avalonia.Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime
             { MainWindow: { } window }) return;
@@ -142,9 +253,33 @@ public sealed partial class WizardViewModel : ViewModelBase
             });
             if (_closed || StepIndex != 2 || result.Count == 0) return;
             var folder = Path.GetDirectoryName(result[0].TryGetLocalPath());
-            if (!ValidFolder(folder)) throw new InvalidDataException(UiText.Get("BrowseGame"));
-            StopScanning();
-            OsuFolderPath = folder;
+            if (!OsuLocator.IsValidStableDirectory(folder)) throw new InvalidDataException(UiText.Get("BrowseGame"));
+            StableFolderPath = folder;
+            ConfigureStable = true;
+        }
+        catch (Exception ex) { _dialogs.ReportError(ex); }
+        finally { IsBusy = false; }
+    }
+
+    [RelayCommand]
+    private async Task BrowseLazerDataDirectory()
+    {
+        if (Avalonia.Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime
+            { MainWindow: { } window }) return;
+        IsBusy = true;
+        try
+        {
+            var result = await window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = UiText.Get("Wizard_SelectLazerData"),
+                AllowMultiple = false
+            });
+            if (_closed || StepIndex != 2 || result.Count == 0) return;
+            var folder = result[0].TryGetLocalPath();
+            if (!OsuLocator.IsValidLazerDataDirectory(folder))
+                throw new InvalidDataException(UiText.Get("Wizard_LazerDataNotFound"));
+            LazerDataDirectory = folder;
+            ConfigureLazer = true;
         }
         catch (Exception ex) { _dialogs.ReportError(ex); }
         finally { IsBusy = false; }
@@ -171,7 +306,7 @@ public sealed partial class WizardViewModel : ViewModelBase
     public bool CanGoBack => StepIndex > 0 && Available;
     public bool CanGoNext() => Available && StepIndex switch
     {
-        2 => ValidFolder(OsuFolderPath),
+        2 => HasValidClientSelection,
         3 => WizardAudioConfigViewModel.CanGoForward,
         4 => WizardAudioConfigViewModel.ValidationSuccess,
         _ => true
@@ -197,7 +332,7 @@ public sealed partial class WizardViewModel : ViewModelBase
             if (StepIndex == 3 && await WizardAudioConfigViewModel.TryGoForwardAsync()) return;
             if (_closed) return;
             if (StepIndex < Steps.Count - 1) StepIndex++;
-            else if (!ValidFolder(OsuFolderPath)) StepIndex = 2;
+            else if (!HasValidClientSelection) StepIndex = 2;
             else if (await WizardAudioConfigViewModel.CommitAsync(Commit)) OnRequestClose?.Invoke();
             else if (!_closed) StepIndex = 3;
         }
@@ -233,11 +368,18 @@ public sealed partial class WizardViewModel : ViewModelBase
     private void Commit(DeviceDescription device, int rate)
     {
         var audio = _settings.Audio;
-        var paths = _settings.Paths;
+        var stable = _settings.Sync.Stable;
+        var lazer = _settings.Sync.Lazer;
+
         var oldDevice = audio.PlaybackDevice;
         var oldRate = audio.SampleRate;
-        var oldFolder = paths.OsuFolderPath;
-        var oldAutoLoad = paths.AllowAutoLoadSkins;
+        var oldStableEnabled = stable.Enabled;
+        var oldStableDir = stable.InstallDirectory;
+        var oldStableAutoLoad = stable.AllowAutoLoadSkins;
+        var oldLazerEnabled = lazer.Enabled;
+        var oldLazerDataDir = lazer.DataDirectory;
+        var oldLazerExeDir = lazer.ExecutableDirectory;
+        var oldLazerAutoLoad = lazer.AllowAutoLoadSkins;
         var oldMix = _settings.Sync.EnableMixSync;
         var oldConsent = _settings.Logging.EnableErrorReporting;
         var firstRun = _settings.General.IsFirstRun;
@@ -247,8 +389,21 @@ public sealed partial class WizardViewModel : ViewModelBase
         {
             audio.PlaybackDevice = device;
             audio.SampleRate = rate;
-            paths.OsuFolderPath = OsuFolderPath;
-            paths.AllowAutoLoadSkins = AllowAutoLoadSkins;
+            stable.Enabled = ConfigureStable;
+            if (ConfigureStable)
+            {
+                stable.InstallDirectory = StableFolderPath;
+                stable.AllowAutoLoadSkins = StableAllowAutoLoadSkins;
+            }
+
+            lazer.Enabled = ConfigureLazer;
+            if (ConfigureLazer)
+            {
+                lazer.DataDirectory = LazerDataDirectory ?? string.Empty;
+                lazer.ExecutableDirectory = LazerExecutableDirectory ?? string.Empty;
+                lazer.AllowAutoLoadSkins = LazerAllowAutoLoadSkins;
+            }
+
             _settings.Sync.EnableMixSync = WizardAudioConfigViewModel.SelectedMode == WizardMode.Software;
             if (_privacyEdited) _settings.Logging.EnableErrorReporting = EnableCrashReport;
             if (PresetSelectionViewModel.DraftMode is { } mode) _presets.Apply(PresetManager.For(mode));
@@ -257,8 +412,13 @@ public sealed partial class WizardViewModel : ViewModelBase
         {
             audio.PlaybackDevice = oldDevice;
             audio.SampleRate = oldRate;
-            paths.OsuFolderPath = oldFolder;
-            paths.AllowAutoLoadSkins = oldAutoLoad;
+            stable.Enabled = oldStableEnabled;
+            stable.InstallDirectory = oldStableDir;
+            stable.AllowAutoLoadSkins = oldStableAutoLoad;
+            lazer.Enabled = oldLazerEnabled;
+            lazer.DataDirectory = oldLazerDataDir;
+            lazer.ExecutableDirectory = oldLazerExeDir;
+            lazer.AllowAutoLoadSkins = oldLazerAutoLoad;
             _settings.Sync.EnableMixSync = oldMix;
             _settings.Logging.EnableErrorReporting = oldConsent;
             _settings.General.IsFirstRun = firstRun;

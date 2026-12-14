@@ -1056,4 +1056,220 @@ How to fix:
 2. If osu! must run as Administrator, run KeyASIO as Administrator as well so their privilege levels match.
 3. Check if antivirus, firewall, or sandbox software is blocking KeyASIO from reading osu! and add an exclusion if needed.</value>
   </data>
+  <data name="Client_Stable" xml:space="preserve">
+    <value>osu!stable</value>
+  </data>
+  <data name="Client_Lazer" xml:space="preserve">
+    <value>osu!lazer</value>
+  </data>
+  <data name="KeyOnlySkinSource_Label" xml:space="preserve">
+    <value>Key-only audio source</value>
+  </data>
+  <data name="KeyOnlySkinSource_Internal" xml:space="preserve">
+    <value>Built-in Snare</value>
+  </data>
+  <data name="KeyOnlySkinSource_Stable" xml:space="preserve">
+    <value>osu!stable skin</value>
+  </data>
+  <data name="KeyOnlySkinSource_Lazer" xml:space="preserve">
+    <value>osu!lazer skin</value>
+  </data>
+  <data name="Sync_MasterControl" xml:space="preserve">
+    <value>Synchronization</value>
+  </data>
+  <data name="Sync_EnableSync" xml:space="preserve">
+    <value>Enable Game Sync</value>
+  </data>
+  <data name="Sync_EnableSyncDescription" xml:space="preserve">
+    <value>Turn off to use Legacy (Key-Only) mode.</value>
+  </data>
+  <data name="Sync_PreferredClient" xml:space="preserve">
+    <value>Priority When Both Running</value>
+  </data>
+  <data name="Sync_PreferredClientDescription" xml:space="preserve">
+    <value>Choose which client takes precedence if osu!stable and osu!lazer are open at the same time.</value>
+  </data>
+  <data name="Sync_ClientRunning" xml:space="preserve">
+    <value>Connected</value>
+  </data>
+  <data name="Sync_ClientIdle" xml:space="preserve">
+    <value>Not running</value>
+  </data>
+  <data name="Sync_ClientDisabled" xml:space="preserve">
+    <value>Disabled</value>
+  </data>
+  <data name="Sync_ListeningBoth" xml:space="preserve">
+    <value>Listening: Stable · Lazer</value>
+  </data>
+  <data name="Sync_ListeningStableOnly" xml:space="preserve">
+    <value>Listening: Stable only</value>
+  </data>
+  <data name="Sync_ListeningLazerOnly" xml:space="preserve">
+    <value>Listening: Lazer only</value>
+  </data>
+  <data name="Sync_ListeningNone" xml:space="preserve">
+    <value>All clients disabled</value>
+  </data>
+  <data name="Sync_StableIntegration" xml:space="preserve">
+    <value>osu!stable Integration</value>
+  </data>
+  <data name="Sync_EnableStable" xml:space="preserve">
+    <value>Enable osu!stable Sync</value>
+  </data>
+  <data name="Sync_StableDirectory" xml:space="preserve">
+    <value>Installation Folder</value>
+  </data>
+  <data name="Sync_StableDirectoryDescription" xml:space="preserve">
+    <value>Folder containing osu!.exe, osu!gameplay.dll, and Skins/.</value>
+  </data>
+  <data name="Sync_AutoDetect" xml:space="preserve">
+    <value>Auto-detect</value>
+  </data>
+  <data name="Sync_AutoDetectNotFound" xml:space="preserve">
+    <value>No osu!stable installation was found.</value>
+  </data>
+  <data name="Sync_Browse" xml:space="preserve">
+    <value>Browse</value>
+  </data>
+  <data name="Sync_RestoreAuto" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="Sync_ReloadSkins" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Sync_ReloadMemoryRules" xml:space="preserve">
+    <value>Reload Rules</value>
+  </data>
+  <data name="Sync_RulesReloaded" xml:space="preserve">
+    <value>osu!stable memory rules have been reloaded.</value>
+  </data>
+  <data name="Sync_StatusOk" xml:space="preserve">
+    <value>Ready</value>
+  </data>
+  <data name="Sync_StatusMissing" xml:space="preserve">
+    <value>Not found</value>
+  </data>
+  <data name="Sync_BadgeGameplayDll" xml:space="preserve">
+    <value>osu!gameplay.dll</value>
+  </data>
+  <data name="Sync_BadgeSkinsDir" xml:space="preserve">
+    <value>Skins folder</value>
+  </data>
+  <data name="Sync_BadgeClientRealm" xml:space="preserve">
+    <value>client.realm</value>
+  </data>
+  <data name="Sync_BadgeLazerResources" xml:space="preserve">
+    <value>Built-in SFX</value>
+  </data>
+  <data name="Sync_LazerIntegration" xml:space="preserve">
+    <value>osu!lazer Integration</value>
+  </data>
+  <data name="Sync_EnableLazer" xml:space="preserve">
+    <value>Enable osu!lazer Sync</value>
+  </data>
+  <data name="Sync_LazerDataDirectory" xml:space="preserve">
+    <value>Data Folder (client.realm)</value>
+  </data>
+  <data name="Sync_LazerDataDirectoryDescription" xml:space="preserve">
+    <value>Leave empty to auto-detect via %AppData%\osu\storage.ini.</value>
+  </data>
+  <data name="Sync_LazerExeDirectory" xml:space="preserve">
+    <value>Program Folder (Built-in Skins)</value>
+  </data>
+  <data name="Sync_LazerExeDirectoryDescription" xml:space="preserve">
+    <value>Leave empty to auto-track the running process or default install folder.</value>
+  </data>
+  <data name="Sync_AutoPathWatermark" xml:space="preserve">
+    <value>Auto: {0}</value>
+  </data>
+  <data name="Sync_AutoPathNotFound" xml:space="preserve">
+    <value>Auto (not detected yet)</value>
+  </data>
+  <data name="Sync_StableSkinDescription" xml:space="preserve">
+    <value>Loaded from the osu!stable Skins/ folder.</value>
+  </data>
+  <data name="Sync_LazerSkinDescription" xml:space="preserve">
+    <value>Includes 5 built-in skins and user skins read from a read-only client.realm snapshot.</value>
+  </data>
+  <data name="Sync_AutoLoadLazerSkins" xml:space="preserve">
+    <value>Load user skins from client.realm</value>
+  </data>
+  <data name="Sync_AutoLoadLazerSkinsDescription" xml:space="preserve">
+    <value>Built-in skins (argon, triangles, classic, retro) remain available even when off.</value>
+  </data>
+  <data name="Sync_GameplayAndFilters" xml:space="preserve">
+    <value>Hitsounds &amp; Audio Filters</value>
+  </data>
+  <data name="Sync_ScopeSharedBadge" xml:space="preserve">
+    <value>Shared (Stable &amp; Lazer)</value>
+  </data>
+  <data name="Sync_ScopeStableOnlyBadge" xml:space="preserve">
+    <value>osu!stable only (Lazer overridden)</value>
+  </data>
+  <data name="Sync_LazerOverrideTitle" xml:space="preserve">
+    <value>Customize separately for osu!lazer</value>
+  </data>
+  <data name="Sync_LazerOverrideDescription" xml:space="preserve">
+    <value>Override slider-tail behavior, Nightcore beats, audio filters, and MixSync specifically for osu!lazer.</value>
+  </data>
+  <data name="Sync_LazerUsingSharedNotice" xml:space="preserve">
+    <value>Currently sharing hitsound, filter, and MixSync settings with osu!stable.</value>
+  </data>
+  <data name="Sync_EditSharedSettings" xml:space="preserve">
+    <value>Edit shared settings</value>
+  </data>
+  <data name="Sync_CopyFromShared" xml:space="preserve">
+    <value>Sync from shared</value>
+  </data>
+  <data name="Sync_LazerMixSync" xml:space="preserve">
+    <value>osu!lazer MixSync Mode</value>
+  </data>
+  <data name="Sync_LazerMixSyncDescription" xml:space="preserve">
+    <value>Enable music mixing when synced with osu!lazer.</value>
+  </data>
+  <data name="Sync_LazerOverrideBadge" xml:space="preserve">
+    <value>Lazer Override</value>
+  </data>
+  <data name="Sync_LazerGeneralScanIntervalDescription" xml:space="preserve">
+    <value>Lower values update osu!lazer generic fields more promptly (minimum 10 ms).</value>
+  </data>
+  <data name="Sync_LazerNonInvasiveBadge" xml:space="preserve">
+    <value>Non-invasive 64-bit CoreCLR</value>
+  </data>
+  <data name="Audio_RealtimeApplied" xml:space="preserve">
+    <value>Live · No restart</value>
+  </data>
+  <data name="Settings_GameIntegration" xml:space="preserve">
+    <value>Game Clients</value>
+  </data>
+  <data name="Settings_Configure" xml:space="preserve">
+    <value>Configure</value>
+  </data>
+  <data name="Settings_NotConfigured" xml:space="preserve">
+    <value>Not configured</value>
+  </data>
+  <data name="Dashboard_Paused" xml:space="preserve">
+    <value>Paused</value>
+  </data>
+  <data name="Wizard_ConnectSubtitle" xml:space="preserve">
+    <value>Select one or both osu! clients to integrate. Detected installations are checked automatically.</value>
+  </data>
+  <data name="Wizard_SelectLazerData" xml:space="preserve">
+    <value>Select osu!lazer data folder (containing client.realm)</value>
+  </data>
+  <data name="Wizard_LazerDataFound" xml:space="preserve">
+    <value>Data folder: {0}</value>
+  </data>
+  <data name="Wizard_LazerDataNotFound" xml:space="preserve">
+    <value>client.realm not found. Choose your osu!lazer data folder.</value>
+  </data>
+  <data name="Wizard_StableNotFound" xml:space="preserve">
+    <value>osu!stable not detected yet. You can browse for osu!.exe.</value>
+  </data>
+  <data name="Wizard_ChooseDataFolder" xml:space="preserve">
+    <value>Choose folder</value>
+  </data>
+  <data name="Sync_SharedSummaryFormat" xml:space="preserve">
+    <value>Tail: {0} · Active filters: {1}</value>
+  </data>
 </root>

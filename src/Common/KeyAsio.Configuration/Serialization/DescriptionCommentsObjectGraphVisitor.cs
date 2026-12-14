@@ -14,6 +14,11 @@ public class DescriptionCommentsObjectGraphVisitor : ChainedObjectGraphVisitor
 
     public override bool EnterMapping(IPropertyDescriptor key, IObjectDescriptor value, IEmitter context, ObjectSerializer serializer)
     {
+        if (key.GetCustomAttribute<ObsoleteAttribute>() != null)
+        {
+            return false;
+        }
+
         var attr = key.GetCustomAttribute<DescriptionAttribute>();
         if (attr is { Description: not null })
         {

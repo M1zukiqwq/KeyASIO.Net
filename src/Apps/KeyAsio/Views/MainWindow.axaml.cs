@@ -223,7 +223,8 @@ public partial class MainWindow : SukiWindow
     private void UpdateActivity()
     {
         var visible = IsVisible && WindowState != WindowState.Minimized;
-        _viewModel.Dashboard.SyncDisplay.SetActive(visible && _viewModel.Navigation.CurrentPage == PageId.Dashboard);
+        _viewModel.Dashboard.SyncDisplay.SetActive(
+            visible && _viewModel.Navigation.CurrentPage is PageId.Dashboard or PageId.Sync);
         SetRecording(IsActive);
         if (!visible) _viewModel.Dialogs.Close();
     }

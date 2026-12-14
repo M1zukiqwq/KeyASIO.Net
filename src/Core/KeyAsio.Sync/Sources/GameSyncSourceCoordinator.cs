@@ -1,4 +1,5 @@
 using KeyAsio.Configuration.Models;
+using KeyAsio.Plugins.Contracts.Sync;
 using Microsoft.Extensions.Logging;
 
 namespace KeyAsio.Sync.Sources;
@@ -8,12 +9,35 @@ public sealed class GameSyncSourceCoordinator
     private readonly SyncSessionContext _syncSessionContext;
     private readonly IGameSyncSource[] _sources;
     private readonly ILogger<GameSyncSourceCoordinator> _logger;
+    private readonly HashSet<GameClientType> _disabledClients = [];
     private IGameSyncSource? _activeSource;
     private bool _started;
     private GameSyncSnapshot? _disconnectedSnapshot;
     private GameClientType _lastClientType = GameClientType.Stable;
+    private GameClientType _preferredClient = GameClientType.Lazer;
 
     public event Action<GameClientType>? ClientTypeChanged;
+
+    public GameClientType PreferredClient
+    {
+        get => _preferredClient;
+        set
+        {
+            if (_preferredClient == value) return;
+            _preferredClient = value;
+            if (_started)
+            {
+                SelectActiveSource(applyCurrentSnapshot: true);
+            }
+        }
+    }
+
+    public GameClientType? ActiveClientType =>
+        _activeSource != null && IsSnapshotConnected(_activeSource.CurrentSnapshot)
+            ? _activeSource.ClientType
+            : null;
+
+    public bool IsClientEnabled(GameClientType clientType) => !_disabledClients.Contains(clientType);
 
     public GameSyncSourceCoordinator(
         SyncSessionContext syncSessionContext,
@@ -31,6 +55,38 @@ public sealed class GameSyncSourceCoordinator
         }
     }
 
+    public void SetClientEnabledState(GameClientType clientType, bool enabled)
+    {
+        if (enabled) _disabledClients.Remove(clientType);
+        else _disabledClients.Add(clientType);
+    }
+
+    public async Task SetClientEnabledAsync(GameClientType clientType, bool enabled)
+    {
+        var wasEnabled = IsClientEnabled(clientType);
+        SetClientEnabledState(clientType, enabled);
+
+        if (!_started || wasEnabled == enabled)
+        {
+            return;
+        }
+
+        foreach (var source in _sources)
+        {
+            if (source.ClientType != clientType) continue;
+            if (enabled)
+            {
+                source.Start();
+            }
+            else
+            {
+                await source.StopAsync();
+            }
+        }
+
+        SelectActiveSource(applyCurrentSnapshot: true);
+    }
+
     public void Start()
     {
         if (_started) return;
@@ -38,7 +94,10 @@ public sealed class GameSyncSourceCoordinator
 
         foreach (var source in _sources)
         {
-            source.Start();
+            if (IsClientEnabled(source.ClientType))
+            {
+                source.Start();
+            }
         }
 
         SelectActiveSource(applyCurrentSnapshot: true);
@@ -77,8 +136,9 @@ public sealed class GameSyncSourceCoordinator
     private void OnSourceSnapshotReceived(IGameSyncSource source, GameSyncSnapshot snapshot)
     {
         if (!_started) return;
+        if (!IsClientEnabled(source.ClientType)) return;
 
-        SelectActiveSource(applyCurrentSnapshot: false);
+        SelectActiveSource(applyCurrentSnapshot: false, triggerSource: source);
         if (!ReferenceEquals(_activeSource, source))
         {
             return;
@@ -87,16 +147,21 @@ public sealed class GameSyncSourceCoordinator
         ApplySnapshot(snapshot);
     }
 
-    private void SelectActiveSource(bool applyCurrentSnapshot)
+    private void SelectActiveSource(bool applyCurrentSnapshot, IGameSyncSource? triggerSource = null)
     {
         IGameSyncSource? nextSource = null;
         var sources = _sources;
         for (int i = 0; i < sources.Length; i++)
         {
-            if (sources[i].IsAvailable)
+            var candidate = sources[i];
+            if (!IsClientEnabled(candidate.ClientType) || !candidate.IsAvailable)
             {
-                nextSource = sources[i];
-                break;
+                continue;
+            }
+
+            if (nextSource == null || IsBetterCandidate(candidate, nextSource))
+            {
+                nextSource = candidate;
             }
         }
 
@@ -113,7 +178,7 @@ public sealed class GameSyncSourceCoordinator
 
         if (nextSource != null)
         {
-            if (applyCurrentSnapshot)
+            if (applyCurrentSnapshot || !ReferenceEquals(nextSource, triggerSource))
             {
                 ApplySnapshot(nextSource.CurrentSnapshot);
             }
@@ -123,6 +188,28 @@ public sealed class GameSyncSourceCoordinator
             ApplyDisconnectedSnapshot(oldSource?.ClientType ?? GameClientType.Stable);
         }
     }
+
+    private bool IsBetterCandidate(IGameSyncSource candidate, IGameSyncSource current)
+    {
+        var candidateConnected = IsSnapshotConnected(candidate.CurrentSnapshot);
+        var currentConnected = IsSnapshotConnected(current.CurrentSnapshot);
+        if (candidateConnected != currentConnected)
+        {
+            return candidateConnected;
+        }
+
+        var candidatePreferred = candidate.ClientType == _preferredClient;
+        var currentPreferred = current.ClientType == _preferredClient;
+        if (candidatePreferred != currentPreferred)
+        {
+            return candidatePreferred;
+        }
+
+        return candidate.Priority > current.Priority;
+    }
+
+    private static bool IsSnapshotConnected(GameSyncSnapshot? snapshot) =>
+        snapshot is { Status: not (OsuMemoryStatus.NotRunning or OsuMemoryStatus.Unknown) };
 
     private void ApplySnapshot(GameSyncSnapshot snapshot)
     {

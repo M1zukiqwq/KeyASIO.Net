@@ -2,224 +2,806 @@
   x:Class="KeyAsio.Views.Pages.SyncModePage"
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:config="clr-namespace:KeyAsio.Configuration.Models;assembly=KeyAsio.Configuration"
   xmlns:controls="using:KeyAsio.Views.Controls"
   xmlns:converters="using:KeyAsio.Converters"
   xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
   xmlns:lang="clr-namespace:KeyAsio.Lang"
+  xmlns:localization="clr-namespace:KeyAsio.Application.Localization;assembly=KeyAsio.Application"
   xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-  xmlns:pans="using:KeyAsio.Core.Audio.SampleProviders.BalancePans"
   xmlns:suki="https://github.com/kikipoulet/SukiUI"
   xmlns:vm="using:KeyAsio.ViewModels"
+  x:Name="Self"
   x:DataType="vm:SyncModeViewModel"
   mc:Ignorable="d">
 
+  <UserControl.Styles>
+    <Style Selector="suki|GlassCard.client-tab">
+      <Setter Property="Padding" Value="14,12" />
+      <Setter Property="BorderThickness" Value="1.5" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Opacity" Value="0.72" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="suki|GlassCard.client-tab:pointerover">
+      <Setter Property="Opacity" Value="0.92" />
+    </Style>
+    <Style Selector="suki|GlassCard.client-tab.stable-selected">
+      <Setter Property="Opacity" Value="1" />
+      <Setter Property="BorderBrush" Value="#E84393" />
+    </Style>
+    <Style Selector="suki|GlassCard.client-tab.lazer-selected">
+      <Setter Property="Opacity" Value="1" />
+      <Setter Property="BorderBrush" Value="#6C5CE7" />
+    </Style>
+  </UserControl.Styles>
+
   <ScrollViewer>
-    <StackPanel Margin="20" Spacing="20">
-      <!--  Skin  -->
+    <StackPanel Margin="20" Spacing="16">
+
+      <!--  Master Sync Control  -->
       <suki:GlassCard>
-        <suki:GroupBox Header="{I18N {x:Static lang:SRKeys.Sync_SkinResources}}">
-          <Grid ColumnDefinitions="Auto, *">
-            <Border
-              Width="48"
-              Height="48"
-              Margin="0,0,15,0"
-              Background="#22000000"
-              CornerRadius="8">
-              <materialIcons:MaterialIcon Kind="Image" Opacity="0.3" />
-            </Border>
-            <StackPanel Grid.Column="1" Spacing="5">
-              <StackPanel>
-                <TextBlock Text="{I18N {x:Static lang:SRKeys.Sync_SelectedSkin}}" />
-                <TextBlock Classes="Description" Text="{I18N {x:Static lang:SRKeys.Sync_SkinDescription}}" />
+        <suki:GroupBox Header="{I18N Sync_MasterControl}">
+          <StackPanel Margin="0,0,8,0" Spacing="12">
+            <controls:SettingItem
+              Classes="Switch"
+              Description="{I18N Sync_EnableSyncDescription}"
+              Header="{I18N Sync_EnableSync}"
+              Icon="LinkVariant"
+              IsChecked="{Binding Sync.EnableSync}" />
+
+            <controls:SettingItem
+              Description="{I18N Sync_PreferredClientDescription}"
+              Header="{I18N Sync_PreferredClient}"
+              Icon="SwapHorizontal"
+              IsEnabled="{Binding IsBothClientsEnabled}"
+              IsVisible="{Binding Sync.EnableSync}">
+              <ComboBox
+                MinWidth="{StaticResource SettingControlWidthMedium}"
+                Classes="SettingItem"
+                ItemsSource="{Binding PreferredClients}"
+                SelectedItem="{Binding Sync.PreferredClient}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock>
+                      <TextBlock.Text>
+                        <MultiBinding Converter="{x:Static converters:EnumDescriptionConverter.Instance}">
+                          <Binding />
+                          <Binding Path="Version" Source="{x:Static localization:LocalizationService.Instance}" />
+                        </MultiBinding>
+                      </TextBlock.Text>
+                    </TextBlock>
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </controls:SettingItem>
+          </StackPanel>
+        </suki:GroupBox>
+      </suki:GlassCard>
+
+      <!--  Client Scope Segmented Switcher  -->
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+        <!--  osu!stable Tab  -->
+        <suki:GlassCard
+          x:Name="StableTabCard"
+          Classes="client-tab"
+          Classes.stable-selected="{Binding IsStableTabSelected}"
+          Command="{Binding SelectClientTabCommand}"
+          IsInteractive="True">
+          <suki:GlassCard.CommandParameter>
+            <config:GameClientType>Stable</config:GameClientType>
+          </suki:GlassCard.CommandParameter>
+          <DockPanel LastChildFill="True">
+            <!--  Status Pill  -->
+            <Panel VerticalAlignment="Center" DockPanel.Dock="Right">
+              <Border
+                Background="{DynamicResource SukiSuccessColor}"
+                CornerRadius="10"
+                IsVisible="{Binding IsStableConnected}"
+                Opacity="0.16" />
+              <Border
+                Background="Gray"
+                CornerRadius="10"
+                IsVisible="{Binding !IsStableConnected}"
+                Opacity="0.15" />
+              <StackPanel
+                Margin="8,3"
+                Orientation="Horizontal"
+                Spacing="5">
+                <Ellipse
+                  Width="7"
+                  Height="7"
+                  VerticalAlignment="Center"
+                  Fill="{DynamicResource SukiSuccessColor}"
+                  IsVisible="{Binding IsStableConnected}" />
+                <Ellipse
+                  Width="7"
+                  Height="7"
+                  VerticalAlignment="Center"
+                  Fill="Gray"
+                  IsVisible="{Binding !IsStableConnected}"
+                  Opacity="0.6" />
+                <TextBlock
+                  FontSize="11"
+                  FontWeight="SemiBold"
+                  Text="{Binding StableTabStatusText}" />
               </StackPanel>
-              <ComboBox
-                HorizontalAlignment="Stretch"
-                ItemsSource="{Binding Shared.Skins}"
-                SelectedItem="{Binding Shared.SelectedSkin}"
-                ToolTip.Tip="{Binding Shared.SelectedSkin.CopyRight}">
-                <ComboBox.Styles>
-                  <Style Selector="ComboBox /template/ Popup#PART_Popup">
-                    <Setter Property="Width" Value="200" />
-                  </Style>
-                </ComboBox.Styles>
-                <ComboBox.ItemTemplate>
-                  <DataTemplate>
-                    <TextBlock Text="{Binding Description}" TextTrimming="CharacterEllipsis" />
-                  </DataTemplate>
-                </ComboBox.ItemTemplate>
-              </ComboBox>
+            </Panel>
 
-              <Grid Margin="0,5,8,0" ColumnDefinitions="*, Auto">
-                <TextBlock VerticalAlignment="Center" Text="{I18N {x:Static lang:SRKeys.Sync_AutoLoadSkins}}" />
-                <ToggleSwitch
-                  Grid.Column="1"
-                  IsChecked="{Binding Paths.AllowAutoLoadSkins}"
-                  OffContent="{I18N {x:Static lang:SRKeys.Common_Off}}"
-                  OnContent="{I18N {x:Static lang:SRKeys.Common_On}}" />
-              </Grid>
+            <StackPanel
+              VerticalAlignment="Center"
+              Orientation="Horizontal"
+              Spacing="10">
+              <Border
+                Width="4"
+                Height="24"
+                Background="#E84393"
+                CornerRadius="2" />
+              <materialIcons:MaterialIcon
+                Width="20"
+                Height="20"
+                Foreground="#E84393"
+                Kind="GamepadVariant" />
+              <TextBlock
+                VerticalAlignment="Center"
+                FontSize="15"
+                FontWeight="Bold"
+                Text="{I18N Client_Stable}" />
             </StackPanel>
-          </Grid>
-        </suki:GroupBox>
-      </suki:GlassCard>
+          </DockPanel>
+        </suki:GlassCard>
 
-      <!--  Music Override  -->
-      <suki:GlassCard>
-        <suki:GroupBox Header="{I18N {x:Static lang:SRKeys.Sync_MusicControl}}">
-          <StackPanel Margin="0,0,8,0" Spacing="10">
-            <controls:SettingItem
-              Classes="Switch"
-              Header="{I18N {x:Static lang:SRKeys.Sync_ForceNightcore}}"
-              Description="{I18N NextBeatmap}"
-              Icon="FastForward"
-              IsChecked="{Binding Sync.Playback.NightcoreBeats}" />
+        <!--  osu!lazer Tab  -->
+        <suki:GlassCard
+          x:Name="LazerTabCard"
+          Grid.Column="1"
+          Classes="client-tab"
+          Classes.lazer-selected="{Binding IsLazerTabSelected}"
+          Command="{Binding SelectClientTabCommand}"
+          IsInteractive="True">
+          <suki:GlassCard.CommandParameter>
+            <config:GameClientType>Lazer</config:GameClientType>
+          </suki:GlassCard.CommandParameter>
+          <DockPanel LastChildFill="True">
+            <!--  Status Pill  -->
+            <Panel VerticalAlignment="Center" DockPanel.Dock="Right">
+              <Border
+                Background="{DynamicResource SukiSuccessColor}"
+                CornerRadius="10"
+                IsVisible="{Binding IsLazerConnected}"
+                Opacity="0.16" />
+              <Border
+                Background="Gray"
+                CornerRadius="10"
+                IsVisible="{Binding !IsLazerConnected}"
+                Opacity="0.15" />
+              <StackPanel
+                Margin="8,3"
+                Orientation="Horizontal"
+                Spacing="5">
+                <Ellipse
+                  Width="7"
+                  Height="7"
+                  VerticalAlignment="Center"
+                  Fill="{DynamicResource SukiSuccessColor}"
+                  IsVisible="{Binding IsLazerConnected}" />
+                <Ellipse
+                  Width="7"
+                  Height="7"
+                  VerticalAlignment="Center"
+                  Fill="Gray"
+                  IsVisible="{Binding !IsLazerConnected}"
+                  Opacity="0.6" />
+                <TextBlock
+                  FontSize="11"
+                  FontWeight="SemiBold"
+                  Text="{Binding LazerTabStatusText}" />
+              </StackPanel>
+            </Panel>
 
-            <controls:SettingItem Header="{I18N {x:Static lang:SRKeys.Sync_SliderTailBehavior}}" Icon="VectorCurve">
-              <ComboBox
-                MinWidth="120"
-                ItemsSource="{Binding SliderTailBehaviors}"
-                SelectedItem="{Binding Sync.Playback.TailPlaybackBehavior}" />
-            </controls:SettingItem>
-          </StackPanel>
-        </suki:GroupBox>
-      </suki:GlassCard>
+            <StackPanel
+              VerticalAlignment="Center"
+              Orientation="Horizontal"
+              Spacing="10">
+              <Border
+                Width="4"
+                Height="24"
+                Background="#6C5CE7"
+                CornerRadius="2" />
+              <materialIcons:MaterialIcon
+                Width="20"
+                Height="20"
+                Foreground="#6C5CE7"
+                Kind="RocketLaunchOutline" />
+              <TextBlock
+                VerticalAlignment="Center"
+                FontSize="15"
+                FontWeight="Bold"
+                Text="{I18N Client_Lazer}" />
+            </StackPanel>
+          </DockPanel>
+        </suki:GlassCard>
+      </Grid>
 
-      <!--  Sync & Balance  -->
-      <suki:GlassCard>
-        <suki:GroupBox Header="{I18N {x:Static lang:SRKeys.Audio_Processing}}">
-          <StackPanel Spacing="15">
-            <controls:SettingItem
-              Description="{I18N {x:Static lang:SRKeys.Audio_LimiterDescription}}"
-              Header="{I18N {x:Static lang:SRKeys.Audio_Limiter}}"
-              Icon="Equalizer">
-              <ComboBox
-                MinWidth="{StaticResource SettingControlWidthMedium}"
-                Classes="SettingItem"
-                ItemsSource="{Binding AvailableLimiterTypes}"
-                SelectedItem="{Binding Sync.Playback.LimiterType}">
-                <ComboBox.ItemTemplate>
-                  <DataTemplate>
-                    <TextBlock Text="{Binding Converter={x:Static converters:EnumDescriptionConverter.Instance}}" />
-                  </DataTemplate>
-                </ComboBox.ItemTemplate>
-              </ComboBox>
-            </controls:SettingItem>
+      <!--  ====================================================================  -->
+      <!--  STABLE TAB CONTENT                                                    -->
+      <!--  ====================================================================  -->
+      <StackPanel
+        x:Name="StableSettingsPanel"
+        IsVisible="{Binding IsStableTabSelected}"
+        Spacing="16">
 
-            <controls:SettingItem
-              Description="{I18N {x:Static lang:SRKeys.Sync_BalanceModeDescription}}"
-              Header="{I18N {x:Static lang:SRKeys.Sync_BalanceMode}}"
-              Icon="CallSplit">
-              <ComboBox
-                MinWidth="{StaticResource SettingControlWidthMedium}"
-                Classes="SettingItem"
-                ItemsSource="{Binding AvailableBalanceModes}"
-                SelectedItem="{Binding Sync.Playback.BalanceMode}">
-                <ComboBox.ItemTemplate>
-                  <DataTemplate>
-                    <TextBlock Text="{Binding Converter={x:Static converters:EnumDescriptionConverter.Instance}}" />
-                  </DataTemplate>
-                </ComboBox.ItemTemplate>
-              </ComboBox>
-            </controls:SettingItem>
-
-            <StackPanel IsVisible="{Binding Sync.Playback.BalanceMode, Converter={x:Static converters:EnumInequalityConverter.Instance}, ConverterParameter={x:Static pans:BalanceMode.Off}}">
+        <!--  Stable Card 1: Integration & Path  -->
+        <suki:GlassCard>
+          <suki:GroupBox Header="{I18N Sync_StableIntegration}">
+            <StackPanel Spacing="14">
               <controls:SettingItem
-                Margin="0,8,0,0"
-                Header="{I18N {x:Static lang:SRKeys.Sync_StereoWidth}}"
-                Icon="SurroundSound">
-                <TextBlock
-                  FontWeight="Bold"
-                  Foreground="{DynamicResource SukiPrimaryColor}"
-                  Text="{Binding Sync.Playback.BalanceFactor, StringFormat='{}{0:0.00}'}" />
-              </controls:SettingItem>
-              <Slider
-                Maximum="1"
-                Minimum="0"
-                TickFrequency="0.01"
-                Value="{Binding Sync.Playback.BalanceFactor}" />
-              <Grid Margin="0,-10,0,0" ColumnDefinitions="Auto,*,Auto">
-                <TextBlock Classes="SmallHeader" Text="{I18N {x:Static lang:SRKeys.Sync_WidthNarrow}}" />
-                <TextBlock
-                  Grid.Column="1"
-                  HorizontalAlignment="Center"
-                  Classes="SmallHeader"
-                  Text="{I18N {x:Static lang:SRKeys.Sync_WidthNormal}}" />
-                <TextBlock
-                  Grid.Column="2"
-                  Classes="SmallHeader"
-                  Text="{I18N {x:Static lang:SRKeys.Sync_WidthWide}}" />
-              </Grid>
+                Margin="0,0,8,0"
+                Classes="Switch"
+                Header="{I18N Sync_EnableStable}"
+                Icon="Power"
+                IsChecked="{Binding Sync.Stable.Enabled}" />
+
+              <Separator Classes="Section" />
+
+              <StackPanel Spacing="6">
+                <TextBlock FontWeight="SemiBold" Text="{I18N Sync_StableDirectory}" />
+                <TextBlock Classes="Description" Text="{I18N Sync_StableDirectoryDescription}" />
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                  <TextBox
+                    Text="{Binding Sync.Stable.InstallDirectory, UpdateSourceTrigger=LostFocus}"
+                    PlaceholderText="D:\osu!" />
+                  <Button
+                    Grid.Column="1"
+                    Command="{Binding AutoDetectStablePathCommand}"
+                    Content="{I18N Sync_AutoDetect}" />
+                  <Button
+                    Grid.Column="2"
+                    Classes="Flat"
+                    Click="OnBrowseStableFolderClick"
+                    Content="{I18N Sync_Browse}" />
+                </Grid>
+
+                <!--  Health Badges  -->
+                <WrapPanel Margin="0,4,0,0" ItemSpacing="8" LineSpacing="6">
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <materialIcons:MaterialIcon
+                      Width="14"
+                      Height="14"
+                      Foreground="{DynamicResource SukiSuccessColor}"
+                      IsVisible="{Binding HasStableGameplayDll}"
+                      Kind="CheckCircle" />
+                    <materialIcons:MaterialIcon
+                      Width="14"
+                      Height="14"
+                      Foreground="{DynamicResource SukiDangerColor}"
+                      IsVisible="{Binding !HasStableGameplayDll}"
+                      Kind="AlertCircleOutline" />
+                    <TextBlock FontSize="11" Opacity="0.8" Text="{I18N Sync_BadgeGameplayDll}" />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <materialIcons:MaterialIcon
+                      Width="14"
+                      Height="14"
+                      Foreground="{DynamicResource SukiSuccessColor}"
+                      IsVisible="{Binding HasStableSkinsDir}"
+                      Kind="CheckCircle" />
+                    <materialIcons:MaterialIcon
+                      Width="14"
+                      Height="14"
+                      Foreground="{DynamicResource SukiDangerColor}"
+                      IsVisible="{Binding !HasStableSkinsDir}"
+                      Kind="AlertCircleOutline" />
+                    <TextBlock FontSize="11" Opacity="0.8" Text="{I18N Sync_BadgeSkinsDir}" />
+                  </StackPanel>
+                </WrapPanel>
+              </StackPanel>
             </StackPanel>
-          </StackPanel>
-        </suki:GroupBox>
-      </suki:GlassCard>
+          </suki:GroupBox>
+        </suki:GlassCard>
 
-      <!--  Filters  -->
-      <suki:GlassCard>
-        <suki:GroupBox Header="{I18N {x:Static lang:SRKeys.Sync_AudioFilters}}">
-          <StackPanel Margin="0,0,8,0" Spacing="10">
-            <controls:SettingItem
-              Classes="Switch"
-              Header="{I18N {x:Static lang:SRKeys.Sync_DisableMapHitsounds}}"
-              Description="{I18N NextBeatmap}"
-              Icon="VolumeOff"
-              IsChecked="{Binding Sync.Filters.DisableBeatmapHitsounds}" />
+        <!--  Stable Card 2: Skins  -->
+        <suki:GlassCard>
+          <suki:GroupBox>
+            <suki:GroupBox.Header>
+              <DockPanel LastChildFill="False">
+                <TextBlock VerticalAlignment="Center" Text="{I18N {x:Static lang:SRKeys.Sync_SkinResources}}" />
+                <Button
+                  Padding="8,3"
+                  Classes="Basic"
+                  Command="{Binding ReloadStableSkinsCommand}"
+                  DockPanel.Dock="Right">
+                  <StackPanel Orientation="Horizontal" Spacing="5">
+                    <materialIcons:MaterialIcon Width="14" Height="14" Kind="Refresh" />
+                    <TextBlock FontSize="12" Text="{I18N Sync_ReloadSkins}" />
+                  </StackPanel>
+                </Button>
+              </DockPanel>
+            </suki:GroupBox.Header>
+            <Grid ColumnDefinitions="Auto, *">
+              <Border
+                Width="48"
+                Height="48"
+                Margin="0,0,15,0"
+                Background="#22000000"
+                CornerRadius="8">
+                <materialIcons:MaterialIcon Kind="Image" Opacity="0.35" />
+              </Border>
+              <StackPanel Grid.Column="1" Spacing="6">
+                <StackPanel>
+                  <TextBlock Text="{I18N {x:Static lang:SRKeys.Sync_SelectedSkin}}" />
+                  <TextBlock Classes="Description" Text="{I18N Sync_StableSkinDescription}" />
+                </StackPanel>
+                <ComboBox
+                  x:Name="StableSkinComboBox"
+                  HorizontalAlignment="Stretch"
+                  ItemsSource="{Binding Shared.StableSkins}"
+                  SelectedItem="{Binding Shared.SelectedStableSkin}"
+                  ToolTip.Tip="{Binding Shared.SelectedStableSkin.CopyRight}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding Description}" TextTrimming="CharacterEllipsis" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
 
-            <controls:SettingItem
-              Classes="Switch"
-              Header="{I18N {x:Static lang:SRKeys.Sync_DisableStoryboard}}"
-              Icon="MovieOff"
-              IsChecked="{Binding Sync.Filters.DisableStoryboardSamples}" />
+                <Grid Margin="0,5,8,0" ColumnDefinitions="*, Auto">
+                  <TextBlock VerticalAlignment="Center" Text="{I18N {x:Static lang:SRKeys.Sync_AutoLoadSkins}}" />
+                  <ToggleSwitch
+                    Grid.Column="1"
+                    IsChecked="{Binding Sync.Stable.AllowAutoLoadSkins}"
+                    OffContent="{I18N {x:Static lang:SRKeys.Common_Off}}"
+                    OnContent="{I18N {x:Static lang:SRKeys.Common_On}}" />
+                </Grid>
+              </StackPanel>
+            </Grid>
+          </suki:GroupBox>
+        </suki:GlassCard>
 
-            <controls:SettingItem
-              Classes="Switch"
-              Header="{I18N {x:Static lang:SRKeys.Sync_DisableSliderTicks}}"
-              Icon="Metronome"
-              IsChecked="{Binding Sync.Filters.DisableSliderTicksAndSlides}" />
+        <!--  Stable Card 3: Shared Gameplay & Filters  -->
+        <suki:GlassCard>
+          <suki:GroupBox>
+            <suki:GroupBox.Header>
+              <DockPanel LastChildFill="False">
+                <TextBlock VerticalAlignment="Center" Text="{I18N Sync_GameplayAndFilters}" />
+                <Panel VerticalAlignment="Center" DockPanel.Dock="Right">
+                  <Border
+                    Background="#E84393"
+                    CornerRadius="4"
+                    Opacity="0.14" />
+                  <TextBlock
+                    Margin="8,2"
+                    FontSize="11"
+                    FontWeight="SemiBold"
+                    Foreground="#E84393"
+                    Text="{Binding StableGameplayScopeBadge}" />
+                </Panel>
+              </DockPanel>
+            </suki:GroupBox.Header>
+            <StackPanel Margin="0,0,8,0" Spacing="10">
+              <controls:SettingItem Header="{I18N {x:Static lang:SRKeys.Sync_SliderTailBehavior}}" Icon="VectorCurve">
+                <ComboBox
+                  MinWidth="130"
+                  ItemsSource="{Binding SliderTailBehaviors}"
+                  SelectedItem="{Binding Sync.Playback.TailPlaybackBehavior}" />
+              </controls:SettingItem>
 
-            <controls:SettingItem
-              Classes="Switch"
-              Header="{I18N {x:Static lang:SRKeys.Sync_DisableComboBreak}}"
-              Icon="HeartBroken"
-              IsChecked="{Binding Sync.Filters.DisableComboBreakSfx}" />
+              <controls:SettingItem
+                Classes="Switch"
+                Description="{I18N NextBeatmap}"
+                Header="{I18N {x:Static lang:SRKeys.Sync_ForceNightcore}}"
+                Icon="FastForward"
+                IsChecked="{Binding Sync.Playback.NightcoreBeats}" />
 
-            <controls:SettingItem
-              Classes="Switch"
-              Header="{I18N {x:Static lang:SRKeys.Sync_IgnoreVolumeChanges}}"
-              Icon="VolumeVariantOff"
-              IsChecked="{Binding Sync.Filters.IgnoreLineVolumes}" />
-          </StackPanel>
-        </suki:GroupBox>
-      </suki:GlassCard>
+              <Separator Classes="Section" />
 
-      <!--  Advanced  -->
-      <suki:GlassCard>
-        <suki:GroupBox Header="{I18N {x:Static lang:SRKeys.Sync_AdvancedSettings}}">
-          <StackPanel Margin="0,0,8,0" Spacing="10">
-            <controls:SettingItem
-              Description="{I18N {x:Static lang:SRKeys.Sync_GeneralScanIntervalDescription}}"
-              Header="{I18N {x:Static lang:SRKeys.Sync_GeneralScanInterval}}"
-              Icon="TimerRefresh">
-              <NumericUpDown
-                FormatString="F0"
-                Maximum="1000"
-                Minimum="1"
-                Value="{Binding Sync.Scanning.GeneralScanInterval}" />
-            </controls:SettingItem>
+              <controls:SettingItem
+                Classes="Switch"
+                Description="{I18N NextBeatmap}"
+                Header="{I18N {x:Static lang:SRKeys.Sync_DisableMapHitsounds}}"
+                Icon="VolumeOff"
+                IsChecked="{Binding Sync.Filters.DisableBeatmapHitsounds}" />
 
-            <controls:SettingItem
-              Description="{I18N {x:Static lang:SRKeys.Sync_TimingScanIntervalDescription}}"
-              Header="{I18N {x:Static lang:SRKeys.Sync_TimingScanInterval}}"
-              Icon="TimerMusic">
-              <NumericUpDown
-                FormatString="F0"
-                Maximum="1000"
-                Minimum="1"
-                Value="{Binding Sync.Scanning.TimingScanInterval}" />
-            </controls:SettingItem>
-          </StackPanel>
-        </suki:GroupBox>
-      </suki:GlassCard>
+              <controls:SettingItem
+                Classes="Switch"
+                Header="{I18N {x:Static lang:SRKeys.Sync_DisableStoryboard}}"
+                Icon="MovieOff"
+                IsChecked="{Binding Sync.Filters.DisableStoryboardSamples}" />
+
+              <controls:SettingItem
+                Classes="Switch"
+                Header="{I18N {x:Static lang:SRKeys.Sync_DisableSliderTicks}}"
+                Icon="Metronome"
+                IsChecked="{Binding Sync.Filters.DisableSliderTicksAndSlides}" />
+
+              <controls:SettingItem
+                Classes="Switch"
+                Header="{I18N {x:Static lang:SRKeys.Sync_DisableComboBreak}}"
+                Icon="HeartBroken"
+                IsChecked="{Binding Sync.Filters.DisableComboBreakSfx}" />
+
+              <controls:SettingItem
+                Classes="Switch"
+                Header="{I18N {x:Static lang:SRKeys.Sync_IgnoreVolumeChanges}}"
+                Icon="VolumeVariantOff"
+                IsChecked="{Binding Sync.Filters.IgnoreLineVolumes}" />
+            </StackPanel>
+          </suki:GroupBox>
+        </suki:GlassCard>
+
+        <!--  Stable Card 4: Advanced Scanning  -->
+        <suki:GlassCard>
+          <suki:GroupBox>
+            <suki:GroupBox.Header>
+              <DockPanel LastChildFill="False">
+                <TextBlock VerticalAlignment="Center" Text="{I18N {x:Static lang:SRKeys.Sync_AdvancedSettings}}" />
+                <Button
+                  Padding="8,3"
+                  Classes="Basic"
+                  Command="{Binding ReloadStableMemoryRulesCommand}"
+                  DockPanel.Dock="Right">
+                  <StackPanel Orientation="Horizontal" Spacing="5">
+                    <materialIcons:MaterialIcon Width="14" Height="14" Kind="FileRefreshOutline" />
+                    <TextBlock FontSize="12" Text="{I18N Sync_ReloadMemoryRules}" />
+                  </StackPanel>
+                </Button>
+              </DockPanel>
+            </suki:GroupBox.Header>
+            <StackPanel Margin="0,0,8,0" Spacing="10">
+              <controls:SettingItem
+                Description="{I18N {x:Static lang:SRKeys.Sync_GeneralScanIntervalDescription}}"
+                Header="{I18N {x:Static lang:SRKeys.Sync_GeneralScanInterval}}"
+                Icon="TimerRefresh">
+                <NumericUpDown
+                  FormatString="F0"
+                  Maximum="1000"
+                  Minimum="1"
+                  Value="{Binding Sync.Stable.GeneralScanInterval}" />
+              </controls:SettingItem>
+
+              <controls:SettingItem
+                Description="{I18N {x:Static lang:SRKeys.Sync_TimingScanIntervalDescription}}"
+                Header="{I18N {x:Static lang:SRKeys.Sync_TimingScanInterval}}"
+                Icon="TimerMusic">
+                <NumericUpDown
+                  FormatString="F0"
+                  Maximum="1000"
+                  Minimum="1"
+                  Value="{Binding Sync.Stable.TimingScanInterval}" />
+              </controls:SettingItem>
+            </StackPanel>
+          </suki:GroupBox>
+        </suki:GlassCard>
+      </StackPanel>
+
+      <!--  ====================================================================  -->
+      <!--  LAZER TAB CONTENT                                                     -->
+      <!--  ====================================================================  -->
+      <StackPanel
+        x:Name="LazerSettingsPanel"
+        IsVisible="{Binding IsLazerTabSelected}"
+        Spacing="16">
+
+        <!--  Lazer Card 1: Integration & Dual Paths  -->
+        <suki:GlassCard>
+          <suki:GroupBox Header="{I18N Sync_LazerIntegration}">
+            <StackPanel Spacing="14">
+              <controls:SettingItem
+                Margin="0,0,8,0"
+                Classes="Switch"
+                Header="{I18N Sync_EnableLazer}"
+                Icon="Power"
+                IsChecked="{Binding Sync.Lazer.Enabled}" />
+
+              <Separator Classes="Section" />
+
+              <!--  Lazer Data Directory (client.realm)  -->
+              <StackPanel Spacing="6">
+                <TextBlock FontWeight="SemiBold" Text="{I18N Sync_LazerDataDirectory}" />
+                <TextBlock Classes="Description" Text="{I18N Sync_LazerDataDirectoryDescription}" />
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                  <TextBox
+                    Text="{Binding Sync.Lazer.DataDirectory, UpdateSourceTrigger=LostFocus}"
+                    PlaceholderText="{Binding LazerDataWatermark}" />
+                  <Button
+                    Grid.Column="1"
+                    Command="{Binding ResetLazerDataDirectoryCommand}"
+                    Content="{I18N Sync_RestoreAuto}"
+                    IsVisible="{Binding HasManualLazerDataDirectory}" />
+                  <Button
+                    Grid.Column="2"
+                    Classes="Flat"
+                    Click="OnBrowseLazerDataFolderClick"
+                    Content="{I18N Sync_Browse}" />
+                </Grid>
+                <StackPanel Margin="0,2,0,0" Orientation="Horizontal" Spacing="4">
+                  <materialIcons:MaterialIcon
+                    Width="14"
+                    Height="14"
+                    Foreground="{DynamicResource SukiSuccessColor}"
+                    IsVisible="{Binding HasLazerRealmFile}"
+                    Kind="CheckCircle" />
+                  <materialIcons:MaterialIcon
+                    Width="14"
+                    Height="14"
+                    Foreground="{DynamicResource SukiDangerColor}"
+                    IsVisible="{Binding !HasLazerRealmFile}"
+                    Kind="AlertCircleOutline" />
+                  <TextBlock FontSize="11" Opacity="0.8" Text="{I18N Sync_BadgeClientRealm}" />
+                </StackPanel>
+              </StackPanel>
+
+              <Separator Classes="Section" />
+
+              <!--  Lazer Program Directory (osu.Game.Resources.dll)  -->
+              <StackPanel Spacing="6">
+                <TextBlock FontWeight="SemiBold" Text="{I18N Sync_LazerExeDirectory}" />
+                <TextBlock Classes="Description" Text="{I18N Sync_LazerExeDirectoryDescription}" />
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                  <TextBox
+                    Text="{Binding Sync.Lazer.ExecutableDirectory, UpdateSourceTrigger=LostFocus}"
+                    PlaceholderText="{Binding LazerExeWatermark}" />
+                  <Button
+                    Grid.Column="1"
+                    Command="{Binding ResetLazerExecutableDirectoryCommand}"
+                    Content="{I18N Sync_RestoreAuto}"
+                    IsVisible="{Binding HasManualLazerExeDirectory}" />
+                  <Button
+                    Grid.Column="2"
+                    Classes="Flat"
+                    Click="OnBrowseLazerExeFolderClick"
+                    Content="{I18N Sync_Browse}" />
+                </Grid>
+                <StackPanel Margin="0,2,0,0" Orientation="Horizontal" Spacing="4">
+                  <materialIcons:MaterialIcon
+                    Width="14"
+                    Height="14"
+                    Foreground="{DynamicResource SukiSuccessColor}"
+                    IsVisible="{Binding HasLazerResourcesDll}"
+                    Kind="CheckCircle" />
+                  <materialIcons:MaterialIcon
+                    Width="14"
+                    Height="14"
+                    Foreground="{DynamicResource SukiDangerColor}"
+                    IsVisible="{Binding !HasLazerResourcesDll}"
+                    Kind="AlertCircleOutline" />
+                  <TextBlock FontSize="11" Opacity="0.8" Text="{I18N Sync_BadgeLazerResources}" />
+                </StackPanel>
+              </StackPanel>
+            </StackPanel>
+          </suki:GroupBox>
+        </suki:GlassCard>
+
+        <!--  Lazer Card 2: Skins  -->
+        <suki:GlassCard>
+          <suki:GroupBox>
+            <suki:GroupBox.Header>
+              <DockPanel LastChildFill="False">
+                <TextBlock VerticalAlignment="Center" Text="{I18N {x:Static lang:SRKeys.Sync_SkinResources}}" />
+                <Button
+                  Padding="8,3"
+                  Classes="Basic"
+                  Command="{Binding ReloadLazerSkinsCommand}"
+                  DockPanel.Dock="Right">
+                  <StackPanel Orientation="Horizontal" Spacing="5">
+                    <materialIcons:MaterialIcon Width="14" Height="14" Kind="Refresh" />
+                    <TextBlock FontSize="12" Text="{I18N Sync_ReloadSkins}" />
+                  </StackPanel>
+                </Button>
+              </DockPanel>
+            </suki:GroupBox.Header>
+            <Grid ColumnDefinitions="Auto, *">
+              <Border
+                Width="48"
+                Height="48"
+                Margin="0,0,15,0"
+                Background="#22000000"
+                CornerRadius="8">
+                <materialIcons:MaterialIcon Kind="Palette" Opacity="0.35" />
+              </Border>
+              <StackPanel Grid.Column="1" Spacing="6">
+                <StackPanel>
+                  <TextBlock Text="{I18N {x:Static lang:SRKeys.Sync_SelectedSkin}}" />
+                  <TextBlock Classes="Description" Text="{I18N Sync_LazerSkinDescription}" />
+                </StackPanel>
+                <ComboBox
+                  x:Name="LazerSkinComboBox"
+                  HorizontalAlignment="Stretch"
+                  ItemsSource="{Binding Shared.LazerSkins}"
+                  SelectedItem="{Binding Shared.SelectedLazerSkin}"
+                  ToolTip.Tip="{Binding Shared.SelectedLazerSkin.CopyRight}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                      <TextBlock Text="{Binding Description}" TextTrimming="CharacterEllipsis" />
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+
+                <controls:SettingItem
+                  Margin="0,6,8,0"
+                  Classes="Switch"
+                  Description="{I18N Sync_AutoLoadLazerSkinsDescription}"
+                  Header="{I18N Sync_AutoLoadLazerSkins}"
+                  Icon="DatabaseSyncOutline"
+                  IsChecked="{Binding Sync.Lazer.AllowAutoLoadSkins}" />
+              </StackPanel>
+            </Grid>
+          </suki:GroupBox>
+        </suki:GlassCard>
+
+        <!--  Lazer Card 3: Gameplay & Filters Override  -->
+        <suki:GlassCard>
+          <suki:GroupBox>
+            <suki:GroupBox.Header>
+              <DockPanel LastChildFill="False">
+                <TextBlock VerticalAlignment="Center" Text="{I18N Sync_GameplayAndFilters}" />
+                <Button
+                  Padding="8,3"
+                  Classes="Basic"
+                  Command="{Binding CopySharedSettingsToLazerCommand}"
+                  DockPanel.Dock="Right"
+                  IsVisible="{Binding LazerOverrideGameplaySettings}">
+                  <StackPanel Orientation="Horizontal" Spacing="5">
+                    <materialIcons:MaterialIcon Width="14" Height="14" Kind="ContentCopy" />
+                    <TextBlock FontSize="12" Text="{I18N Sync_CopyFromShared}" />
+                  </StackPanel>
+                </Button>
+              </DockPanel>
+            </suki:GroupBox.Header>
+
+            <StackPanel Margin="0,0,8,0" Spacing="12">
+              <controls:SettingItem
+                x:Name="LazerOverrideSwitch"
+                Classes="Switch"
+                Description="{I18N Sync_LazerOverrideDescription}"
+                Header="{I18N Sync_LazerOverrideTitle}"
+                Icon="TuneVariant"
+                IsChecked="{Binding LazerOverrideGameplaySettings}" />
+
+              <!--  Shared Fallback Banner (when override is OFF)  -->
+              <Border
+                x:Name="LazerSharedBanner"
+                Padding="12,10"
+                Background="{DynamicResource SukiControlBorderBrush}"
+                CornerRadius="8"
+                IsVisible="{Binding !LazerOverrideGameplaySettings}"
+                Opacity="0.85">
+                <DockPanel LastChildFill="True">
+                  <Button
+                    Margin="12,0,0,0"
+                    VerticalAlignment="Center"
+                    Classes="Flat"
+                    Command="{Binding EditSharedSettingsCommand}"
+                    Content="{I18N Sync_EditSharedSettings}"
+                    DockPanel.Dock="Right" />
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock
+                      FontSize="12"
+                      FontWeight="SemiBold"
+                      Text="{I18N Sync_LazerUsingSharedNotice}"
+                      TextWrapping="Wrap" />
+                    <TextBlock
+                      FontSize="11"
+                      Opacity="0.7"
+                      Text="{Binding SharedGameplaySummary}"
+                      TextWrapping="Wrap" />
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+
+              <!--  Lazer Dedicated Override Form (when override is ON)  -->
+              <StackPanel
+                x:Name="LazerOverrideForm"
+                IsVisible="{Binding LazerOverrideGameplaySettings}"
+                Spacing="10">
+                <Separator Classes="Section" />
+
+                <controls:SettingItem
+                  Classes="Switch"
+                  Description="{I18N Sync_LazerMixSyncDescription}"
+                  Header="{I18N Sync_LazerMixSync}"
+                  Icon="MusicNote"
+                  IsChecked="{Binding Sync.Lazer.EnableMixSync}"
+                  IsVisible="{Binding IsMixPluginAvailable}" />
+
+                <controls:SettingItem Header="{I18N {x:Static lang:SRKeys.Sync_SliderTailBehavior}}" Icon="VectorCurve">
+                  <ComboBox
+                    MinWidth="130"
+                    ItemsSource="{Binding SliderTailBehaviors}"
+                    SelectedItem="{Binding Sync.Lazer.TailPlaybackBehavior}" />
+                </controls:SettingItem>
+
+                <controls:SettingItem
+                  Classes="Switch"
+                  Description="{I18N NextBeatmap}"
+                  Header="{I18N {x:Static lang:SRKeys.Sync_ForceNightcore}}"
+                  Icon="FastForward"
+                  IsChecked="{Binding Sync.Lazer.NightcoreBeats}" />
+
+                <Separator Classes="Section" />
+
+                <controls:SettingItem
+                  Classes="Switch"
+                  Description="{I18N NextBeatmap}"
+                  Header="{I18N {x:Static lang:SRKeys.Sync_DisableMapHitsounds}}"
+                  Icon="VolumeOff"
+                  IsChecked="{Binding Sync.Lazer.Filters.DisableBeatmapHitsounds}" />
+
+                <controls:SettingItem
+                  Classes="Switch"
+                  Header="{I18N {x:Static lang:SRKeys.Sync_DisableStoryboard}}"
+                  Icon="MovieOff"
+                  IsChecked="{Binding Sync.Lazer.Filters.DisableStoryboardSamples}" />
+
+                <controls:SettingItem
+                  Classes="Switch"
+                  Header="{I18N {x:Static lang:SRKeys.Sync_DisableSliderTicks}}"
+                  Icon="Metronome"
+                  IsChecked="{Binding Sync.Lazer.Filters.DisableSliderTicksAndSlides}" />
+
+                <controls:SettingItem
+                  Classes="Switch"
+                  Header="{I18N {x:Static lang:SRKeys.Sync_DisableComboBreak}}"
+                  Icon="HeartBroken"
+                  IsChecked="{Binding Sync.Lazer.Filters.DisableComboBreakSfx}" />
+
+                <controls:SettingItem
+                  Classes="Switch"
+                  Header="{I18N {x:Static lang:SRKeys.Sync_IgnoreVolumeChanges}}"
+                  Icon="VolumeVariantOff"
+                  IsChecked="{Binding Sync.Lazer.Filters.IgnoreLineVolumes}" />
+              </StackPanel>
+            </StackPanel>
+          </suki:GroupBox>
+        </suki:GlassCard>
+
+        <!--  Lazer Card 4: Advanced Scanning  -->
+        <suki:GlassCard>
+          <suki:GroupBox>
+            <suki:GroupBox.Header>
+              <DockPanel LastChildFill="False">
+                <TextBlock VerticalAlignment="Center" Text="{I18N {x:Static lang:SRKeys.Sync_AdvancedSettings}}" />
+                <Panel VerticalAlignment="Center" DockPanel.Dock="Right">
+                  <Border
+                    Background="#6C5CE7"
+                    CornerRadius="4"
+                    Opacity="0.14" />
+                  <TextBlock
+                    Margin="8,2"
+                    FontSize="11"
+                    FontWeight="SemiBold"
+                    Foreground="#6C5CE7"
+                    Text="{I18N Sync_LazerNonInvasiveBadge}" />
+                </Panel>
+              </DockPanel>
+            </suki:GroupBox.Header>
+            <StackPanel Margin="0,0,8,0" Spacing="10">
+              <controls:SettingItem
+                Description="{I18N Sync_LazerGeneralScanIntervalDescription}"
+                Header="{I18N {x:Static lang:SRKeys.Sync_GeneralScanInterval}}"
+                Icon="TimerRefresh">
+                <NumericUpDown
+                  FormatString="F0"
+                  Maximum="1000"
+                  Minimum="10"
+                  Value="{Binding Sync.Lazer.GeneralScanInterval}" />
+              </controls:SettingItem>
+
+              <controls:SettingItem
+                Description="{I18N {x:Static lang:SRKeys.Sync_TimingScanIntervalDescription}}"
+                Header="{I18N {x:Static lang:SRKeys.Sync_TimingScanInterval}}"
+                Icon="TimerMusic">
+                <NumericUpDown
+                  FormatString="F0"
+                  Maximum="1000"
+                  Minimum="1"
+                  Value="{Binding Sync.Lazer.TimingScanInterval}" />
+              </controls:SettingItem>
+            </StackPanel>
+          </suki:GroupBox>
+        </suki:GlassCard>
+      </StackPanel>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

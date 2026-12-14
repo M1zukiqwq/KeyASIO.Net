@@ -1,3 +1,4 @@
+using KeyAsio.Configuration.Models;
 using KeyAsio.Core.Memory;
 using KeyAsio.Sync.Sources;
 using KeyAsio.Sync.Sources.Lazer;
@@ -15,7 +16,8 @@ public enum SyncPermissionIssueKind
 public sealed record SyncPermissionSnapshot(
     SyncPermissionIssueKind Kind,
     ProcessIntegrityReport Integrity,
-    int BlockedPid)
+    int BlockedPid,
+    GameClientType? BlockedClientType = null)
 {
     public bool HasIssue => Kind != SyncPermissionIssueKind.None;
 }
@@ -30,7 +32,7 @@ public interface ISyncPermissionDiagnostics
 public sealed class SyncPermissionDiagnostics : ISyncPermissionDiagnostics
 {
     private readonly ILogger<SyncPermissionDiagnostics> _logger;
-    private readonly Func<int> _accessDeniedPidProvider;
+    private readonly Func<(int Pid, GameClientType? ClientType)> _accessDeniedProvider;
     private bool _startupLogged;
 
     public SyncPermissionDiagnostics(
@@ -39,7 +41,11 @@ public sealed class SyncPermissionDiagnostics : ISyncPermissionDiagnostics
         ILogger<SyncPermissionDiagnostics> logger)
         : this(
             ProcessIntegrityDiagnostics.InspectCurrentProcess(),
-            () => stableScan.AccessDeniedPid is > 0 and var pid ? pid : lazerScan.AccessDeniedPid,
+            () => stableScan.AccessDeniedPid is > 0 and var stablePid
+                ? (stablePid, GameClientType.Stable)
+                : lazerScan.AccessDeniedPid is > 0 and var lazerPid
+                    ? (lazerPid, GameClientType.Lazer)
+                    : (0, null),
             logger)
     {
     }
@@ -48,9 +54,17 @@ public sealed class SyncPermissionDiagnostics : ISyncPermissionDiagnostics
         ProcessIntegrityReport integrityReport,
         Func<int> accessDeniedPidProvider,
         ILogger<SyncPermissionDiagnostics> logger)
+        : this(integrityReport, () => (accessDeniedPidProvider(), null), logger)
+    {
+    }
+
+    internal SyncPermissionDiagnostics(
+        ProcessIntegrityReport integrityReport,
+        Func<(int Pid, GameClientType? ClientType)> accessDeniedProvider,
+        ILogger<SyncPermissionDiagnostics> logger)
     {
         IntegrityReport = integrityReport;
-        _accessDeniedPidProvider = accessDeniedPidProvider;
+        _accessDeniedProvider = accessDeniedProvider;
         _logger = logger;
     }
 
@@ -58,18 +72,18 @@ public sealed class SyncPermissionDiagnostics : ISyncPermissionDiagnostics
 
     public SyncPermissionSnapshot GetCurrentSnapshot()
     {
-        var blockedPid = _accessDeniedPidProvider();
+        var (blockedPid, blockedClient) = _accessDeniedProvider();
         if (IntegrityReport.IsRestricted)
         {
-            return new SyncPermissionSnapshot(SyncPermissionIssueKind.LowIntegrity, IntegrityReport, blockedPid);
+            return new SyncPermissionSnapshot(SyncPermissionIssueKind.LowIntegrity, IntegrityReport, blockedPid, blockedClient);
         }
 
         if (blockedPid > 0)
         {
-            return new SyncPermissionSnapshot(SyncPermissionIssueKind.AccessDenied, IntegrityReport, blockedPid);
+            return new SyncPermissionSnapshot(SyncPermissionIssueKind.AccessDenied, IntegrityReport, blockedPid, blockedClient);
         }
 
-        return new SyncPermissionSnapshot(SyncPermissionIssueKind.None, IntegrityReport, 0);
+        return new SyncPermissionSnapshot(SyncPermissionIssueKind.None, IntegrityReport, 0, null);
     }
 
     public void LogStartupStatus()

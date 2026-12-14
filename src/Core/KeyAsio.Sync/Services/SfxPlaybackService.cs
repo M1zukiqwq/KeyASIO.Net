@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using KeyAsio.Configuration;
+using KeyAsio.Configuration.Models;
 using KeyAsio.Core.Audio;
 using KeyAsio.Core.Audio.Caching;
 using KeyAsio.Core.Audio.SampleProviders;
@@ -17,16 +18,21 @@ public class SfxPlaybackService
     private readonly ILogger<SfxPlaybackService> _logger;
     private readonly IPlaybackEngine _playbackEngine;
     private readonly AppSettings _appSettings;
+    private readonly SyncSessionContext? _syncSessionContext;
 
     public SfxPlaybackService(ILogger<SfxPlaybackService> logger, IPlaybackEngine playbackEngine,
-        AppSettings appSettings)
+        AppSettings appSettings, SyncSessionContext? syncSessionContext = null)
     {
         _logger = logger;
         _playbackEngine = playbackEngine;
         _appSettings = appSettings;
+        _syncSessionContext = syncSessionContext;
 
         _appSettings.Sync.Playback.PropertyChanged += OnPlaybackSettingsChanged;
     }
+
+    private bool IgnoreLineVolumes =>
+        _appSettings.Sync.GetEffectiveFilters(_syncSessionContext?.ClientType ?? GameClientType.Stable).IgnoreLineVolumes;
 
     public void DispatchPlayback(PlaybackInfo playbackInfo, float? overrideVolume = null, long keyDown = 0)
     {
@@ -41,7 +47,7 @@ public class SfxPlaybackService
             }
 
             float volume;
-            if (_appSettings.Sync.Filters.IgnoreLineVolumes)
+            if (IgnoreLineVolumes)
             {
                 volume = 1;
             }
@@ -132,7 +138,7 @@ public class SfxPlaybackService
             return;
         }
 
-        if (_appSettings.Sync.Filters.IgnoreLineVolumes)
+        if (IgnoreLineVolumes)
         {
             volume = 1;
         }
@@ -155,7 +161,7 @@ public class SfxPlaybackService
     public void PlayLoopAudio(CachedAudio? cachedAudio, ControlEvent controlEvent)
     {
         var effectMixer = _playbackEngine.EffectMixer;
-        var volume = _appSettings.Sync.Filters.IgnoreLineVolumes ? 1 : controlEvent.Volume;
+        var volume = IgnoreLineVolumes ? 1 : controlEvent.Volume;
 
         if (controlEvent.ControlEventType == ControlEventType.LoopStart)
         {

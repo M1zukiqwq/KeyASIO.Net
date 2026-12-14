@@ -7,6 +7,7 @@ using KeyAsio.Core.OsuAudio.Hitsounds;
 using KeyAsio.Core.OsuAudio.Hitsounds.Playback;
 using KeyAsio.Core.OsuAudio.Utils;
 using KeyAsio.Configuration;
+using KeyAsio.Configuration.Models;
 using KeyAsio.Application.Models;
 using KeyAsio.Application.Services;
 using KeyAsio.Sync.Models;
@@ -49,6 +50,7 @@ public class KeyboardBindingInitializer
     private readonly OsuAudioFileCache _osuAudioFileCache = new();
 
     private CachedAudio? _cachedKeyOnlyAudio;
+    private KeyOnlySkinSource _cachedKeyOnlySource;
     private string? _cachedKeyOnlySkinFolder;
     private string? _cachedKeyOnlySkinFolderName;
     private string? _cachedKeyOnlyStableSkinName;
@@ -239,19 +241,28 @@ public class KeyboardBindingInitializer
         var waveFormat = _playbackEngine.EngineWaveFormat;
         const string sampleName = "soft-hitnormal";
 
-        var selectedSkin = _sharedViewModel.SelectedSkin;
-        var selectedSkinName = _appSettings.Paths.SelectedSkinNameStable;
-        var osuFolder = _appSettings.Paths.OsuFolderPath;
+        var source = _appSettings.Sync.KeyOnlySkinSource;
+        var selectedSkin = source switch
+        {
+            KeyOnlySkinSource.Stable => _sharedViewModel.SelectedStableSkin,
+            KeyOnlySkinSource.Lazer => _sharedViewModel.SelectedLazerSkin,
+            _ => SkinDescription.Internal
+        };
+        var selectedSkinName = source == KeyOnlySkinSource.Stable
+            ? _appSettings.Sync.Stable.SelectedSkinName
+            : _appSettings.Sync.Lazer.SelectedSkinId;
+        var stableFolder = _skinManager.EffectiveStableDirectory;
         var skinFolder = selectedSkin?.Folder ?? "";
         var skinFolderName = selectedSkin?.FolderName;
 
         if (_cachedKeyOnlyAudio != null &&
+            _cachedKeyOnlySource == source &&
             _cachedKeyOnlySampleRate == waveFormat.SampleRate &&
             _cachedKeyOnlyChannels == waveFormat.Channels &&
             string.Equals(_cachedKeyOnlySkinFolder, skinFolder, StringComparison.Ordinal) &&
             string.Equals(_cachedKeyOnlySkinFolderName, skinFolderName, StringComparison.Ordinal) &&
             string.Equals(_cachedKeyOnlyStableSkinName, selectedSkinName, StringComparison.Ordinal) &&
-            string.Equals(_cachedKeyOnlyOsuFolder, osuFolder, StringComparison.Ordinal))
+            string.Equals(_cachedKeyOnlyOsuFolder, stableFolder, StringComparison.Ordinal))
         {
             return _cachedKeyOnlyAudio;
         }
@@ -259,44 +270,45 @@ public class KeyboardBindingInitializer
         string? cacheKey = null;
         CachedAudio? cachedAudio = null;
 
-        if (selectedSkin != null &&
+        if (source != KeyOnlySkinSource.Internal &&
+            selectedSkin != null &&
             !string.Equals(selectedSkin.FolderName, SkinDescription.Internal.FolderName, StringComparison.OrdinalIgnoreCase))
         {
-            // Lazer built-in skins (argon, triangles, classic, retro)
-            if (skinFolder.StartsWith("{lazer-", StringComparison.OrdinalIgnoreCase))
+            if (source == KeyOnlySkinSource.Lazer)
             {
-                cachedAudio = TryLoadLazerBuiltinAudio(skinFolder, sampleName, waveFormat, out cacheKey)
-                              ?? TryLoadLazerBuiltinAudio(skinFolder, "normal-hitnormal", waveFormat, out cacheKey);
-            }
-            // Stable classic skin
-            else if (string.Equals(selectedSkin.FolderName, SkinDescription.Classic.FolderName, StringComparison.OrdinalIgnoreCase))
-            {
-                cachedAudio = TryLoadClassicAudio(waveFormat, out cacheKey);
-            }
-            // Stable custom skin
-            else if (!string.IsNullOrWhiteSpace(osuFolder) && !string.IsNullOrWhiteSpace(selectedSkinName))
-            {
-                var stableSkinFolder = Path.Combine(osuFolder, "Skins", selectedSkinName);
-                if (Directory.Exists(stableSkinFolder))
+                if (skinFolder.StartsWith("{lazer-", StringComparison.OrdinalIgnoreCase) &&
+                    !skinFolder.StartsWith("{lazer-skin:", StringComparison.OrdinalIgnoreCase))
                 {
-                    cachedAudio = TryLoadSkinAudio(stableSkinFolder, sampleName, waveFormat, out cacheKey)
-                                  ?? TryLoadSkinAudio(stableSkinFolder, "normal-hitnormal", waveFormat, out cacheKey);
+                    cachedAudio = TryLoadLazerBuiltinAudio(skinFolder, sampleName, waveFormat, out cacheKey)
+                                  ?? TryLoadLazerBuiltinAudio(skinFolder, "normal-hitnormal", waveFormat, out cacheKey);
                 }
-            }
 
-            // Lazer custom skins: try catalog
-            if (cachedAudio == null && _skinManager.TryGetSkinCatalog(skinFolder, out var catalog))
-            {
-                cachedAudio = TryLoadSkinCatalogAudio(catalog, sampleName, waveFormat, out cacheKey)
-                              ?? TryLoadSkinCatalogAudio(catalog, "normal-hitnormal", waveFormat, out cacheKey);
-            }
+                if (cachedAudio == null && _skinManager.TryGetSkinCatalog(skinFolder, out var catalog))
+                {
+                    cachedAudio = TryLoadSkinCatalogAudio(catalog, sampleName, waveFormat, out cacheKey)
+                                  ?? TryLoadSkinCatalogAudio(catalog, "normal-hitnormal", waveFormat, out cacheKey);
+                }
 
-            // Fallback: lazer classic sounds (lazer mode) or stable classic (stable mode)
-            if (cachedAudio == null)
+                cachedAudio ??= TryLoadLazerBuiltinAudio("{lazer-classic}", sampleName, waveFormat, out cacheKey)
+                                ?? TryLoadLazerBuiltinAudio("{lazer-classic}", "normal-hitnormal", waveFormat, out cacheKey);
+            }
+            else if (source == KeyOnlySkinSource.Stable)
             {
-                cachedAudio = TryLoadLazerBuiltinAudio("{lazer-classic}", sampleName, waveFormat, out cacheKey)
-                              ?? TryLoadLazerBuiltinAudio("{lazer-classic}", "normal-hitnormal", waveFormat, out cacheKey)
-                              ?? TryLoadClassicAudio(waveFormat, out cacheKey);
+                if (string.Equals(selectedSkin.FolderName, SkinDescription.Classic.FolderName, StringComparison.OrdinalIgnoreCase))
+                {
+                    cachedAudio = TryLoadClassicAudio(waveFormat, out cacheKey);
+                }
+                else if (!string.IsNullOrWhiteSpace(stableFolder) && !string.IsNullOrWhiteSpace(selectedSkinName))
+                {
+                    var stableSkinFolder = Path.Combine(stableFolder, "Skins", selectedSkinName);
+                    if (Directory.Exists(stableSkinFolder))
+                    {
+                        cachedAudio = TryLoadSkinAudio(stableSkinFolder, sampleName, waveFormat, out cacheKey)
+                                      ?? TryLoadSkinAudio(stableSkinFolder, "normal-hitnormal", waveFormat, out cacheKey);
+                    }
+                }
+
+                cachedAudio ??= TryLoadClassicAudio(waveFormat, out cacheKey);
             }
         }
 
@@ -307,10 +319,11 @@ public class KeyboardBindingInitializer
         }
 
         _cachedKeyOnlyAudio = cachedAudio;
+        _cachedKeyOnlySource = source;
         _cachedKeyOnlySkinFolder = skinFolder;
         _cachedKeyOnlySkinFolderName = skinFolderName;
         _cachedKeyOnlyStableSkinName = selectedSkinName;
-        _cachedKeyOnlyOsuFolder = osuFolder;
+        _cachedKeyOnlyOsuFolder = stableFolder;
         _cachedKeyOnlySampleRate = waveFormat.SampleRate;
         _cachedKeyOnlyChannels = waveFormat.Channels;
         return cachedAudio;

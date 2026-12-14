@@ -138,7 +138,9 @@ public class StandardHitsoundSequencer : IHitsoundSequencer
         List<PlaybackEvent> playbackList)
     {
         bool? keepSecondary = null;
-        var options = _appSettings.Sync;
+        var clientType = _syncSessionContext.ClientType;
+        var filters = _appSettings.Sync.GetEffectiveFilters(clientType);
+        var tailBehavior = _appSettings.Sync.GetEffectiveTailPlaybackBehavior(clientType);
 
         for (int i = 0; i < nodeList.Count; i++)
         {
@@ -148,7 +150,7 @@ public class StandardHitsoundSequencer : IHitsoundSequencer
                 if (hitsoundNode is ControlEvent controlNode &&
                     controlNode.ControlEventType != ControlEventType.Balance &&
                     controlNode.ControlEventType != ControlEventType.None &&
-                    !options.Filters.DisableSliderTicksAndSlides)
+                    !filters.DisableSliderTicksAndSlides)
                 {
                     playbackList.Add(controlNode);
                 }
@@ -164,7 +166,7 @@ public class StandardHitsoundSequencer : IHitsoundSequencer
                     break;
                 case SampleLayer.Secondary:
                     // Decide at the first edge so reverses stay ahead of later ticks and loop stops.
-                    keepSecondary ??= options.Playback.TailPlaybackBehavior switch
+                    keepSecondary ??= tailBehavior switch
                     {
                         SliderTailPlaybackBehavior.Normal => true,
                         SliderTailPlaybackBehavior.KeepReverse => HasAnotherEdge(i, playableNode.Guid),
@@ -173,11 +175,11 @@ public class StandardHitsoundSequencer : IHitsoundSequencer
                     if (keepSecondary.Value) playbackList.Add(playableNode);
                     break;
                 case SampleLayer.Effects:
-                    if (!options.Filters.DisableSliderTicksAndSlides)
+                    if (!filters.DisableSliderTicksAndSlides)
                         playbackList.Add(playableNode);
                     break;
                 case SampleLayer.Sampling:
-                    if (!options.Filters.DisableStoryboardSamples)
+                    if (!filters.DisableStoryboardSamples)
                         playbackList.Add(playableNode);
                     break;
                 default:

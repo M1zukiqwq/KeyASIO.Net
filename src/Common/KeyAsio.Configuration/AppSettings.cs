@@ -11,6 +11,7 @@ public class AppSettings : IConfigurationBase
 {
     public AppSettingsGeneral General { get => field ??= new(); init; }
     public AppSettingsInput Input { get => field ??= new(); init; }
+    [Obsolete("Migrated to Sync.Stable and Sync.Lazer. Retained for legacy YAML deserialization.")]
     public AppSettingsPaths Paths { get => field ??= new(); init; }
     public AppSettingsAudio Audio { get => field ??= new(); init; }
     public AppSettingsLogging Logging { get => field ??= new(); init; }
@@ -126,14 +127,119 @@ public partial class AppSettingsSync : INotifyPropertyChanged
     [Description("Enable memory scanning and correct hitsound playback.")]
     public bool EnableSync { get; set; } = true;
 
-    [Description("[Experimental] Enable music‑related functions.")]
+    [Description("[Experimental] Enable music‑related functions (shared default).")]
     public bool EnableMixSync { get; set; }
 
     [Description("Enable RTSS on-screen display monitoring for SyncSessionContext data.")]
     public bool EnableRtssMonitoring { get; set; }
 
+    [Description("Preferred game client when both osu!stable and osu!lazer are running.")]
+    public GameClientType PreferredClient { get; set; } = GameClientType.Lazer;
+
+    [Description("Skin audio source used in legacy key-only mode.")]
+    public KeyOnlySkinSource KeyOnlySkinSource { get; set; } = KeyOnlySkinSource.Internal;
+
+    [Obsolete("Migrated to Sync.Stable and Sync.Lazer scan intervals. Retained for legacy YAML deserialization.")]
     public AppSettingsSyncScanning Scanning { get => field ??= new(); init; }
+
     public AppSettingsSyncPlayback Playback { get => field ??= new(); init; }
+    public AppSettingsSyncFilters Filters { get => field ??= new(); init; }
+    public AppSettingsSyncStable Stable { get => field ??= new(); init; }
+    public AppSettingsSyncLazer Lazer { get => field ??= new(); init; }
+
+    public bool GetEffectiveMixSync(GameClientType clientType) =>
+        clientType == GameClientType.Lazer && Lazer.OverrideGameplaySettings
+            ? Lazer.EnableMixSync
+            : EnableMixSync;
+
+    public SliderTailPlaybackBehavior GetEffectiveTailPlaybackBehavior(GameClientType clientType) =>
+        clientType == GameClientType.Lazer && Lazer.OverrideGameplaySettings
+            ? Lazer.TailPlaybackBehavior
+            : Playback.TailPlaybackBehavior;
+
+    public bool GetEffectiveNightcoreBeats(GameClientType clientType) =>
+        clientType == GameClientType.Lazer && Lazer.OverrideGameplaySettings
+            ? Lazer.NightcoreBeats
+            : Playback.NightcoreBeats;
+
+    public AppSettingsSyncFilters GetEffectiveFilters(GameClientType clientType) =>
+        clientType == GameClientType.Lazer && Lazer.OverrideGameplaySettings
+            ? Lazer.Filters
+            : Filters;
+
+    public void CopySharedGameplaySettingsToLazer()
+    {
+        Lazer.EnableMixSync = EnableMixSync;
+        Lazer.TailPlaybackBehavior = Playback.TailPlaybackBehavior;
+        Lazer.NightcoreBeats = Playback.NightcoreBeats;
+        Lazer.Filters.CopyFrom(Filters);
+        Lazer.HasCustomGameplayValues = true;
+    }
+}
+
+public partial class AppSettingsSyncStable : INotifyPropertyChanged
+{
+    [Description("Enable osu!stable memory synchronization.")]
+    public bool Enabled { get; set; } = true;
+
+    [Description("osu!stable installation folder. Usually auto-detected.")]
+    public string? InstallDirectory { get; set; } = "";
+
+    [Description("Allow automatic loading of skins from the osu!stable Skins folder.")]
+    public bool AllowAutoLoadSkins { get; set; }
+
+    [Description("Skin used when syncing with osu!stable.")]
+    public string? SelectedSkinName { get; set; }
+
+    [Description("Lower values update osu!stable generic fields more promptly. " +
+                 "Intended for delay-insensitive fields; increase to reduce CPU usage.")]
+    public int GeneralScanInterval { get; set; } = 50;
+
+    [Description("Lower values update osu!stable timing fields more promptly. " +
+                 "Intended for delay-sensitive fields; keep as low as possible.")]
+    public int TimingScanInterval { get; set; } = 2;
+}
+
+public partial class AppSettingsSyncLazer : INotifyPropertyChanged
+{
+    public const int MinimumGeneralScanIntervalMs = 10;
+
+    [Description("Enable osu!lazer memory synchronization.")]
+    public bool Enabled { get; set; } = true;
+
+    [Description("osu!lazer data folder containing client.realm and files/. Leave empty to auto-detect.")]
+    public string? DataDirectory { get; set; } = "";
+
+    [Description("osu!lazer executable folder containing osu.Game.Resources.dll. Leave empty to auto-detect.")]
+    public string? ExecutableDirectory { get; set; } = "";
+
+    [Description("Allow automatic loading of user skins from osu!lazer client.realm.")]
+    public bool AllowAutoLoadSkins { get; set; }
+
+    [Description("Skin used when syncing with osu!lazer.")]
+    public string? SelectedSkinId { get; set; }
+
+    [Description("Lower values update osu!lazer generic fields more promptly (minimum 10 ms).")]
+    public int GeneralScanInterval { get; set; } = 50;
+
+    [Description("Lower values update osu!lazer timing fields more promptly.")]
+    public int TimingScanInterval { get; set; } = 2;
+
+    [Description("Use dedicated gameplay playback, filter, and MixSync overrides for osu!lazer.")]
+    public bool OverrideGameplaySettings { get; set; }
+
+    [Description("Tracks whether osu!lazer gameplay overrides have been initialized from shared defaults.")]
+    public bool HasCustomGameplayValues { get; set; }
+
+    [Description("[Experimental] osu!lazer-specific MixSync override (used when OverrideGameplaySettings is enabled).")]
+    public bool EnableMixSync { get; set; }
+
+    [Description("osu!lazer-specific slider-tail playback behavior override.")]
+    public SliderTailPlaybackBehavior TailPlaybackBehavior { get; set; } = SliderTailPlaybackBehavior.Normal;
+
+    [Description("osu!lazer-specific force nightcore beats override.")]
+    public bool NightcoreBeats { get; set; }
+
     public AppSettingsSyncFilters Filters { get => field ??= new(); init; }
 }
 
@@ -186,4 +292,13 @@ public partial class AppSettingsSyncFilters : INotifyPropertyChanged
 
     [Description("Ignore beatmap line volume changes.")]
     public bool IgnoreLineVolumes { get; set; }
+
+    public void CopyFrom(AppSettingsSyncFilters source)
+    {
+        DisableBeatmapHitsounds = source.DisableBeatmapHitsounds;
+        DisableStoryboardSamples = source.DisableStoryboardSamples;
+        DisableSliderTicksAndSlides = source.DisableSliderTicksAndSlides;
+        DisableComboBreakSfx = source.DisableComboBreakSfx;
+        IgnoreLineVolumes = source.IgnoreLineVolumes;
+    }
 }

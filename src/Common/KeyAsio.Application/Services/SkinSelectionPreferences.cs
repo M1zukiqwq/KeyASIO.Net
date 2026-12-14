@@ -4,15 +4,15 @@ using KeyAsio.Configuration.Models;
 
 namespace KeyAsio.Application.Services;
 
-internal sealed class SkinSelectionPreferences(AppSettingsPaths paths)
+internal sealed class SkinSelectionPreferences(AppSettingsSync sync)
 {
     private bool _isApplyingProgrammaticSelection;
 
     public string? Get(GameClientType clientType)
     {
         return clientType == GameClientType.Lazer
-            ? paths.SelectedSkinNameLazer
-            : paths.SelectedSkinNameStable;
+            ? sync.Lazer.SelectedSkinId
+            : sync.Stable.SelectedSkinName;
     }
 
     public void OnSelectionChanged(GameClientType clientType, SkinDescription? skin)
@@ -26,11 +26,11 @@ internal sealed class SkinSelectionPreferences(AppSettingsPaths paths)
         {
             // Lazer skin names are not guaranteed to be unique; its synthetic
             // folder is derived from the stable realm ID and is safe to persist.
-            paths.SelectedSkinNameLazer = skin?.Folder;
+            sync.Lazer.SelectedSkinId = skin?.Folder;
         }
         else
         {
-            paths.SelectedSkinNameStable = skin?.FolderName;
+            sync.Stable.SelectedSkinName = skin?.FolderName;
         }
     }
 
