@@ -64,19 +64,12 @@ public partial class App : Avalonia.Application
             var syncController = services.GetRequiredService<SyncController>();
             syncController.Start();
 
-            var presetManager = services.GetRequiredService<PresetManager>();
-            presetManager.Initialize();
-
             var mainWindow = services.GetRequiredService<MainWindow>();
+            mainWindow.AttachDesktop();
             desktop.MainWindow = mainWindow;
-            desktop.Exit += Desktop_Exit;
         }
 
         base.OnFrameworkInitializationCompleted();
     }
 
-    private async void Desktop_Exit(object? sender, ControlledApplicationLifetimeExitEventArgs e)
-    {
-        await Program.Host.StopAsync();
-    }
 }

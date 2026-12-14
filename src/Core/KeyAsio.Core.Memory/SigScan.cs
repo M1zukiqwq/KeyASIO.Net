@@ -1,4 +1,5 @@
 ﻿using System.Buffers;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Reloaded.Memory.Sigscan;
@@ -16,7 +17,8 @@ namespace KeyAsio.Core.Memory;
 #endif
 public sealed class SigScan : IDisposable, ISigScan, IMemoryReader
 {
-    private readonly Process _process;
+    private const uint StillActiveExitCode = 259;
+
     private HANDLE _processHandle;
     private int _memoryRegionsMaxSize;
     private readonly List<MemoryRegionMetadata> _memoryRegions = new(256);
@@ -24,18 +26,23 @@ public sealed class SigScan : IDisposable, ISigScan, IMemoryReader
 
     public SigScan(Process process)
     {
-        _process = process ?? throw new ArgumentNullException(nameof(process));
+        ArgumentNullException.ThrowIfNull(process);
         _processHandle = PInvoke.OpenProcess(
             PROCESS_ACCESS_RIGHTS.PROCESS_VM_READ | PROCESS_ACCESS_RIGHTS.PROCESS_QUERY_INFORMATION,
             false,
             (uint)process.Id);
+
+        if (_processHandle == HANDLE.Null)
+        {
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+        }
 
         RefreshMemoryRegions();
     }
 
     public unsafe IntPtr FindPattern(string pattern, int offset = 0)
     {
-        if (_process.HasExited || _memoryRegions.Count == 0) return IntPtr.Zero;
+        if (IsProcessExited() || _memoryRegions.Count == 0) return IntPtr.Zero;
 
         IntPtr foundAddress = IntPtr.Zero;
 
@@ -124,10 +131,18 @@ public sealed class SigScan : IDisposable, ISigScan, IMemoryReader
         }
     }
 
+    private unsafe bool IsProcessExited()
+    {
+        if (_processHandle == HANDLE.Null) return true;
+        uint exitCode = 0;
+        if (!PInvoke.GetExitCodeProcess(_processHandle, &exitCode)) return true;
+        return exitCode != StillActiveExitCode;
+    }
+
     private unsafe void RefreshMemoryRegions()
     {
         _memoryRegions.Clear();
-        if (_process.HasExited) return;
+        if (IsProcessExited()) return;
 
         PInvoke.GetSystemInfo(out SYSTEM_INFO sysInfo);
         byte* minAddr = (byte*)sysInfo.lpMinimumApplicationAddress;

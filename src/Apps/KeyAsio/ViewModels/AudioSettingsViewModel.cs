@@ -1,464 +1,278 @@
-using Avalonia.Controls;
+using System.ComponentModel;
 using Avalonia.Controls.Notifications;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using KeyAsio.Application.Localization;
 using KeyAsio.Configuration;
 using KeyAsio.Core.Audio;
-using KeyAsio.Core.Audio.SampleProviders.BalancePans;
-using KeyAsio.Lang;
-using KeyAsio.Services;
+using KeyAsio.Application.Services;
 using Microsoft.Extensions.Logging;
-using NAudio.Wave;
-using SukiUI.Toasts;
-using System.Collections.ObjectModel;
 
 namespace KeyAsio.ViewModels;
 
-public partial class AudioSettingsViewModel : ObservableObject
+public sealed record AudioDraft(DeviceDescription? Device, int SampleRate)
 {
-    public event Action<DeviceDescription?>? OnDeviceChanged;
+    public bool Matches(AudioDraft other) => DeviceComparer.AreSettingsEqual(Device, other.Device)
+        && SampleRate == other.SampleRate;
+}
 
+public sealed partial class AudioSettingsViewModel : ObservableObject, IDisposable
+{
     private readonly ILogger<AudioSettingsViewModel> _logger;
-    private readonly IAudioDeviceManager _audioDeviceManager;
-    private readonly IAudioDeviceOperationCoordinator _deviceOperations;
-    private readonly AppSettings _appSettings;
+    private readonly AppSettings _settings;
+    private readonly IAudioDeviceManager _devices;
+    private IReadOnlyList<DeviceDescription> _all = [];
+    private AudioDraft _baseline;
+    private int _generation;
+    private bool _disposed;
+    private bool _binding;
+    private bool _applying;
+    private bool _conflict;
+    private string? _loadError;
 
-    private bool _isInitializing;
-    private (DeviceDescription? PlaybackDevice, int SampleRate) _originalAudioSettings;
-
-    public AudioSettingsViewModel()
-    {
-        if (!Design.IsDesignMode)
-        {
-            throw new NotSupportedException();
-        }
-        else
-        {
-            _appSettings = new AppSettings();
-            _audioDeviceManager = null!;
-            _logger = null!;
-            PlaybackEngine = null!;
-            _deviceOperations = null!;
-        }
-    }
-
-    public AudioSettingsViewModel(ILogger<AudioSettingsViewModel> logger,
-        AppSettings appSettings,
-        IAudioDeviceManager audioDeviceManager,
-        IPlaybackEngine playbackEngine,
-        IAudioDeviceOperationCoordinator deviceOperations)
+    public AudioSettingsViewModel(ILogger<AudioSettingsViewModel> logger, AppSettings settings,
+        IAudioDeviceManager devices, AudioRuntimeViewModel runtime)
     {
         _logger = logger;
-        _appSettings = appSettings;
-        _audioDeviceManager = audioDeviceManager;
-        _deviceOperations = deviceOperations;
-        PlaybackEngine = playbackEngine;
-
-        PlaybackEngine.DeviceError += PlaybackEngine_DeviceError;
-
-        _ = InitializeAudioSettingsAsync();
+        _settings = settings;
+        _devices = devices;
+        Runtime = runtime;
+        _baseline = Configured;
+        _devices.AvailableDevicesChanged += DevicesChanged;
+        Runtime.Changed += OnRuntimeChanged;
+        Runtime.PropertyChanged += OnRuntimePropertyChanged;
+        LocalizationService.Instance.PropertyChanged += LanguageChanged;
+        Restore(_baseline);
+        Initialization = RefreshDevicesAsync();
     }
 
+    public Task Initialization { get; }
+    public AudioRuntimeViewModel Runtime { get; }
     public int[] SupportedSampleRates { get; } = [44100, 48000, 96000, 192000];
-    public WavePlayerType[] AvailableDriverTypes { get; } = Enum.GetValues<WavePlayerType>();
-    public LimiterType[] AvailableLimiterTypes { get; } = Enum.GetValues<LimiterType>();
-    public BalanceMode[] AvailableBalanceModes { get; } = Enum.GetValues<BalanceMode>();
+    public WavePlayerType[] AvailableDriverTypes { get; } =
+        [WavePlayerType.DirectSound, WavePlayerType.WASAPI, WavePlayerType.ASIO];
 
-    public IPlaybackEngine PlaybackEngine { get; }
-    public ISukiToastManager? ToastManager { get; set; }
+    [ObservableProperty] public partial bool IsLoading { get; private set; }
+    [ObservableProperty] public partial bool HasUnsavedAudioChanges { get; private set; }
+    [ObservableProperty] public partial IReadOnlyList<DeviceDescription> AvailableAudioDevices { get; private set; } = [];
+    [ObservableProperty] public partial WavePlayerType SelectedDriverType { get; set; }
+    [ObservableProperty] public partial DeviceDescription? SelectedAudioDevice { get; set; }
+    [ObservableProperty] public partial int TargetBufferSize { get; set; }
+    [ObservableProperty] public partial int ForceAsioBufferSize { get; set; }
+    [ObservableProperty] public partial bool IsExclusiveMode { get; set; }
+    [ObservableProperty] public partial int SelectedSampleRate { get; set; }
+    [ObservableProperty] public partial NotificationType InfoBarSeverity { get; private set; }
+    [ObservableProperty] public partial string InfoBarTitle { get; private set; } = "";
+    [ObservableProperty] public partial string InfoBarMessage { get; private set; } = "";
 
-    [ObservableProperty]
-    public partial bool HasUnsavedAudioChanges { get; set; }
+    public bool CanEdit => !IsLoading && Runtime.CanConfigure && !_applying;
+    public bool IsAsio => SelectedDriverType == WavePlayerType.ASIO;
+    public bool IsWasapi => SelectedDriverType == WavePlayerType.WASAPI;
+    public bool IsOffline => SelectedAudioDevice != null && !_all.Contains(SelectedAudioDevice, DeviceComparer.Instance);
 
-    [ObservableProperty]
-    public partial ObservableCollection<DeviceDescription> AvailableAudioDevices { get; set; } = new();
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAsio))]
-    [NotifyPropertyChangedFor(nameof(IsWasapi))]
-    [NotifyPropertyChangedFor(nameof(IsDirectSound))]
-    public partial DeviceDescription? SelectedAudioDevice { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAsio))]
-    [NotifyPropertyChangedFor(nameof(IsWasapi))]
-    [NotifyPropertyChangedFor(nameof(IsDirectSound))]
-    public partial WavePlayerType SelectedDriverType { get; set; }
-
-    public bool IsAsio => SelectedDriverType == WavePlayerType.ASIO && SelectedAudioDevice != null;
-    public bool IsWasapi => SelectedDriverType == WavePlayerType.WASAPI && SelectedAudioDevice != null;
-    public bool IsDirectSound => SelectedDriverType == WavePlayerType.DirectSound && SelectedAudioDevice != null;
-
-    [ObservableProperty]
-    public partial double TargetBufferSize { get; set; }
-
-    [ObservableProperty]
-    public partial int ForceAsioBufferSize { get; set; }
-
-    [ObservableProperty]
-    public partial bool IsExclusiveMode { get; set; }
-
-    [ObservableProperty]
-    public partial int SelectedSampleRate { get; set; }
-
-    [ObservableProperty]
-    public partial string FramesPerBuffer { get; set; } = "—";
-
-    [ObservableProperty]
-    public partial string AsioOutputLatency { get; set; } = "—";
-
-    [ObservableProperty]
-    public partial string AsioRenderTime { get; set; } = "—";
-
-    [ObservableProperty]
-    public partial string AsioKeyTime { get; set; } = "—";
-
-    [ObservableProperty]
-    public partial string? AsioKeyDetails { get; set; }
-
-    [ObservableProperty]
-    public partial long AsioOverruns { get; set; }
-
-    [ObservableProperty]
-    public partial string? DeviceErrorMessage { get; set; }
-
-    [ObservableProperty]
-    public partial string? DeviceFullErrorMessage { get; set; }
-
-    [ObservableProperty]
-    public partial string InfoBarTitle { get; set; } = SRKeys.Audio_InfoBar_Title_Ready;
-
-    [ObservableProperty]
-    public partial string InfoBarMessage { get; set; } = SRKeys.Audio_InfoBar_Message_AsioReady;
-
-    [ObservableProperty]
-    public partial NotificationType InfoBarSeverity { get; set; } = NotificationType.Success;
-
-    private bool _hasAsio;
-
-    private void UpdateInfoBarState()
+    private AudioDraft Configured => new(_settings.Audio.PlaybackDevice, _settings.Audio.SampleRate);
+    private AudioDraft Draft => new(SelectedAudioDevice is not { } device ? null : device with
     {
-        if (SelectedDriverType == WavePlayerType.ASIO)
-        {
-            if (!_hasAsio)
-            {
-                InfoBarSeverity = NotificationType.Error;
-                InfoBarTitle = SRKeys.Audio_InfoBar_Title_Error;
-                InfoBarMessage = SRKeys.Audio_InfoBar_Message_AsioMissing;
-            }
-            else
-            {
-                InfoBarSeverity = NotificationType.Success;
-                InfoBarTitle = SRKeys.Audio_InfoBar_Title_Ready;
-                InfoBarMessage = SRKeys.Audio_InfoBar_Message_AsioReady;
-            }
-        }
-        else if (SelectedDriverType == WavePlayerType.DirectSound)
-        {
-            InfoBarSeverity = NotificationType.Warning;
-            InfoBarTitle = SRKeys.Audio_InfoBar_Title_Attention;
-            InfoBarMessage = _hasAsio
-                ? SRKeys.Audio_InfoBar_Message_DirectSound_AsioAvailable
-                : SRKeys.Audio_InfoBar_Message_DirectSound_WasapiAvailable;
-        }
-        else if (SelectedDriverType == WavePlayerType.WASAPI)
-        {
-            if (_hasAsio)
-            {
-                InfoBarSeverity = NotificationType.Warning;
-                InfoBarTitle = SRKeys.Audio_InfoBar_Title_Suggestion;
-                InfoBarMessage = SRKeys.Audio_InfoBar_Message_AsioDetected;
-            }
-            else
-            {
-                if (!IsExclusiveMode)
-                {
-                    InfoBarSeverity = NotificationType.Warning;
-                    InfoBarTitle = SRKeys.Audio_InfoBar_Title_Attention;
-                    InfoBarMessage = SRKeys.Audio_InfoBar_Message_WasapiNonExclusive;
-                }
-                else
-                {
-                    InfoBarSeverity = NotificationType.Success;
-                    InfoBarTitle = SRKeys.Audio_InfoBar_Title_Ready;
-                    InfoBarMessage = SRKeys.Audio_InfoBar_Message_WasapiExclusiveReady;
-                }
-            }
-        }
-    }
+        Latency = TargetBufferSize,
+        IsExclusive = IsWasapi && IsExclusiveMode,
+        ForceASIOBufferSize = IsAsio ? (ushort)Math.Clamp(ForceAsioBufferSize, 0, 2048) : (ushort)0
+    }, SelectedSampleRate);
 
-    public async Task InitializeDevice()
+    private int MinimumLatency => AudioDeviceOperationCoordinator.MinimumLatency(SelectedDriverType, IsExclusiveMode);
+
+    private bool CanApply() => CanEdit && !_conflict && HasUnsavedAudioChanges &&
+        _loadError == null && !IsOffline && SelectedAudioDevice?.WavePlayerType == SelectedDriverType &&
+        SupportedSampleRates.Contains(SelectedSampleRate) && TargetBufferSize >= MinimumLatency && TargetBufferSize <= 200 &&
+        ForceAsioBufferSize is >= 0 and <= 2048;
+
+    [RelayCommand(CanExecute = nameof(CanApply))]
+    public async Task<bool> ApplyAudioSettings()
     {
-        if (_appSettings.Audio.PlaybackDevice == null) return;
-        ApplyOperationResult(await _deviceOperations.InitializeConfiguredAsync());
-    }
-
-    [RelayCommand]
-    public async Task ApplyAudioSettings()
-    {
-        DeviceErrorMessage = null;
-        DeviceFullErrorMessage = null;
-        DeviceDescription? requestedDevice = null;
-        if (SelectedAudioDevice != null)
-        {
-            requestedDevice = SelectedAudioDevice with
-            {
-                Latency = (int)TargetBufferSize,
-                IsExclusive = IsExclusiveMode,
-                ForceASIOBufferSize = (ushort)ForceAsioBufferSize
-            };
-        }
-
-        var result = await _deviceOperations.ApplyAsync(requestedDevice, SelectedSampleRate);
-        ApplyOperationResult(result);
-        if (!result.IsSuccess)
-        {
-            ShowOperationFailure("Device Initialization Failed", result);
-            CheckAudioChanges();
-            return;
-        }
-
-        _originalAudioSettings = (requestedDevice, SelectedSampleRate);
-        CheckAudioChanges();
-        ToastManager?.CreateSimpleInfoToast()
-            .WithTitle("Audio Settings Applied")
-            .WithContent(requestedDevice is null
-                ? "Audio output disabled."
-                : $"Successfully applied new device: {result.ActiveDevice?.FriendlyName}")
-            .Queue();
-    }
-
-    [RelayCommand]
-    public void DiscardAudioSettings()
-    {
-        _ = InitializeAudioSettingsAsync();
-    }
-
-    [RelayCommand]
-    public void OpenAsioPanel()
-    {
-        if (PlaybackEngine.CurrentDevice is AsioOut asioOut)
-        {
-            asioOut.ShowControlPanel();
-        }
-    }
-
-    [RelayCommand]
-    public async Task ReloadAudioDevice()
-    {
-        if (_appSettings.Audio.PlaybackDevice == null) return;
-
-        var result = await _deviceOperations.ReloadAsync();
-        ApplyOperationResult(result);
-        if (result.IsSuccess)
-        {
-            ToastManager?.CreateSimpleInfoToast()
-                .WithTitle("Device Reloaded")
-                .WithContent($"Successfully reloaded device: {result.ActiveDevice?.FriendlyName}")
-                .Queue();
-        }
-        else
-        {
-            ShowOperationFailure("Device Reload Failed", result);
-        }
-    }
-
-    [RelayCommand]
-    public async Task ClearAudioDevice()
-    {
-        DeviceErrorMessage = null;
-        DeviceFullErrorMessage = null;
-        var result = await _deviceOperations.ClearAsync();
-        ApplyOperationResult(result);
-        if (!result.IsSuccess)
-        {
-            ShowOperationFailure("Failed to Disable Audio", result);
-            return;
-        }
-
-        // Also update UI selection if we are on settings page
-        SelectedAudioDevice = null;
-        _originalAudioSettings = (null, _appSettings.Audio.SampleRate);
-        CheckAudioChanges();
-    }
-
-    async partial void OnSelectedDriverTypeChanged(WavePlayerType value)
-    {
+        if (!CanApply() || !_baseline.Matches(Configured)) return false;
+        var submitted = Draft;
+        _applying = true;
+        Update();
         try
         {
-            var devices = await _audioDeviceManager.GetCachedAvailableDevicesAsync();
-            _hasAsio = devices.Any(d => d.WavePlayerType == WavePlayerType.ASIO);
-            var filtered = devices.Where(d => d.WavePlayerType == value).ToList();
-            AvailableAudioDevices = new ObservableCollection<DeviceDescription>(filtered);
+            if (!await Runtime.ApplyAsync(submitted.Device!, submitted.SampleRate)) return false;
+            _baseline = submitted;
+            return Draft.Matches(submitted);
+        }
+        finally
+        {
+            _applying = false;
+            Update();
+        }
+    }
 
-            if (_isInitializing) return;
-            // If the current device is not compatible with the new driver type, select the first available one
-            if (SelectedAudioDevice?.WavePlayerType != value)
-            {
-                SelectedAudioDevice = filtered.FirstOrDefault();
-            }
+    [RelayCommand(CanExecute = nameof(CanEdit))]
+    public void DiscardAudioSettings()
+    {
+        if (_applying) return;
+        _baseline = Configured;
+        _conflict = false;
+        Restore(_baseline);
+    }
 
-            CheckAudioChanges();
-            UpdateInfoBarState();
+    [RelayCommand(CanExecute = nameof(CanEdit))]
+    private Task RefreshDevices() => RefreshDevicesAsync(true);
+
+    private void DevicesChanged() => Dispatcher.UIThread.Post(() =>
+    {
+        if (!_disposed) _ = RefreshDevicesAsync();
+    }, DispatcherPriority.Background);
+
+    public async Task RefreshDevicesAsync(bool invalidate = false)
+    {
+        var generation = ++_generation;
+        IsLoading = true;
+        Update();
+        try
+        {
+            if (invalidate) _devices.ClearCache();
+            var devices = await _devices.GetCachedAvailableDevicesAsync();
+            if (generation != _generation) return;
+            _all = devices;
+            _loadError = null;
+            Restore(Draft, SelectedDriverType);
         }
         catch (Exception e)
         {
-            _logger.LogError(e, "Failed to update audio devices for driver type {DriverType}", value);
+            if (generation != _generation) return;
+            _loadError = e.Message;
+            _logger.LogError(e, "Device enumeration failed");
         }
+        finally
+        {
+            if (generation == _generation)
+            {
+                IsLoading = false;
+                Update();
+            }
+        }
+    }
+
+    private void Restore(AudioDraft values, WavePlayerType? driver = null)
+    {
+        _binding = true;
+        try
+        {
+            SelectedDriverType = driver ?? values.Device?.WavePlayerType ?? WavePlayerType.WASAPI;
+            Populate(values.Device, false);
+            SelectedSampleRate = values.SampleRate;
+            ReadOptions(values.Device);
+        }
+        finally { _binding = false; }
+        Update();
+    }
+
+    private void Populate(DeviceDescription? preferred, bool chooseFirst)
+    {
+        var filtered = _all.Where(d => d.WavePlayerType == SelectedDriverType).ToList();
+        var selected = filtered.FirstOrDefault(d => DeviceComparer.Instance.Equals(d, preferred));
+        if (preferred != null && selected == null)
+        {
+            selected = preferred;
+            filtered.Insert(0, selected);
+        }
+        AvailableAudioDevices = filtered;
+        SelectedAudioDevice = selected ?? (chooseFirst ? filtered.FirstOrDefault() : null);
+    }
+
+    private void ReadOptions(DeviceDescription? value)
+    {
+        TargetBufferSize = value?.Latency ?? 0;
+        if (value is { WavePlayerType: WavePlayerType.DirectSound, Latency: 0 } &&
+            !DeviceComparer.Instance.Equals(_baseline.Device, value)) TargetBufferSize = 20;
+        IsExclusiveMode = value?.IsExclusive ?? false;
+        ForceAsioBufferSize = value?.ForceASIOBufferSize ?? 0;
+    }
+
+    partial void OnSelectedDriverTypeChanged(WavePlayerType value)
+    {
+        if (_binding) return;
+        _binding = true;
+        try
+        {
+            var saved = _baseline.Device?.WavePlayerType == value ? _baseline.Device : null;
+            Populate(saved, true);
+            ReadOptions(saved ?? SelectedAudioDevice);
+        }
+        finally { _binding = false; }
+        Update();
     }
 
     partial void OnSelectedAudioDeviceChanged(DeviceDescription? value)
     {
-        if (value != null && !_isInitializing)
-        {
-            TargetBufferSize = value.Latency;
-            IsExclusiveMode = value.IsExclusive;
-            ForceAsioBufferSize = value.ForceASIOBufferSize;
-        }
-
-        CheckAudioChanges();
+        if (_binding) return;
+        ReadOptions(DeviceComparer.Instance.Equals(_baseline.Device, value) ? _baseline.Device : value);
+        Update();
     }
 
-    partial void OnSelectedSampleRateChanged(int value) => CheckAudioChanges();
-
-    partial void OnTargetBufferSizeChanged(double value) => CheckAudioChanges();
-
-    partial void OnForceAsioBufferSizeChanged(int value) => CheckAudioChanges();
-
+    partial void OnSelectedSampleRateChanged(int value) => Update();
+    partial void OnTargetBufferSizeChanged(int value) => Update();
+    partial void OnForceAsioBufferSizeChanged(int value) => Update();
     partial void OnIsExclusiveModeChanged(bool value)
     {
-        CheckAudioChanges();
-        UpdateInfoBarState();
+        if (!_binding && TargetBufferSize < MinimumLatency) TargetBufferSize = MinimumLatency;
+        Update();
+    }
+    private void LanguageChanged(object? sender, PropertyChangedEventArgs e) => Update();
+
+    private void OnRuntimeChanged()
+    {
+        if (!_applying && !_baseline.Matches(Configured))
+        {
+            if (HasUnsavedAudioChanges) _conflict = true;
+            else DiscardAudioSettings();
+        }
+        Update();
     }
 
-    private async Task InitializeAudioSettingsAsync()
+    private void OnRuntimePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        _isInitializing = true;
-        try
-        {
-            // Save original settings for dirty checking
-            _originalAudioSettings = (_appSettings.Audio.PlaybackDevice, _appSettings.Audio.SampleRate);
-
-            var devices = await _audioDeviceManager.GetCachedAvailableDevicesAsync();
-            _hasAsio = devices.Any(d => d.WavePlayerType == WavePlayerType.ASIO);
-
-            if (_appSettings.Audio.PlaybackDevice != null)
-            {
-                SelectedDriverType = _appSettings.Audio.PlaybackDevice.WavePlayerType;
-
-                var filtered = devices.Where(d => d.WavePlayerType == SelectedDriverType).ToList();
-                AvailableAudioDevices = new ObservableCollection<DeviceDescription>(filtered);
-
-                var match = filtered.FirstOrDefault(d => d.DeviceId == _appSettings.Audio.PlaybackDevice.DeviceId);
-                SelectedAudioDevice = match ?? filtered.FirstOrDefault();
-
-                TargetBufferSize = _appSettings.Audio.PlaybackDevice.Latency;
-                IsExclusiveMode = _appSettings.Audio.PlaybackDevice.IsExclusive;
-                ForceAsioBufferSize = _appSettings.Audio.PlaybackDevice.ForceASIOBufferSize;
-            }
-            else
-            {
-                SelectedDriverType = WavePlayerType.WASAPI;
-                // Trigger logic manually if needed, but OnSelectedDriverTypeChanged might be called by property setter if not careful.
-                // Since _isInitializing is true, the logic in OnSelectedDriverTypeChanged mostly skips side effects, except filling list.
-                // We need to fill the list.
-                var filtered = devices.Where(d => d.WavePlayerType == SelectedDriverType).ToList();
-                AvailableAudioDevices = new ObservableCollection<DeviceDescription>(filtered);
-                SelectedAudioDevice = null;
-            }
-
-            SelectedSampleRate = _appSettings.Audio.SampleRate;
-        }
-        finally
-        {
-            _isInitializing = false;
-            // Force check initial state (should be false)
-            CheckAudioChanges();
-            UpdateInfoBarState();
-        }
+        if (e.PropertyName == nameof(Runtime.CanConfigure)) Update();
     }
 
-    private void CheckAudioChanges()
+    private void Update()
     {
-        if (_isInitializing) return;
-
-        // Construct potential new device description to compare
-        DeviceDescription? potentialDevice = null;
-        if (SelectedAudioDevice != null)
+        if (_binding) return;
+        HasUnsavedAudioChanges = _conflict || !Draft.Matches(_baseline);
+        OnPropertyChanged(nameof(CanEdit));
+        OnPropertyChanged(nameof(IsAsio));
+        OnPropertyChanged(nameof(IsWasapi));
+        OnPropertyChanged(nameof(IsOffline));
+        ApplyAudioSettingsCommand.NotifyCanExecuteChanged();
+        DiscardAudioSettingsCommand.NotifyCanExecuteChanged();
+        RefreshDevicesCommand.NotifyCanExecuteChanged();
+        var hasAsio = _all.Any(d => d.WavePlayerType == WavePlayerType.ASIO);
+        var (title, message, severity) = (_conflict, _loadError, IsOffline, SelectedAudioDevice, SelectedDriverType) switch
         {
-            potentialDevice = SelectedAudioDevice with
-            {
-                Latency = (int)TargetBufferSize,
-                IsExclusive = IsExclusiveMode,
-                ForceASIOBufferSize = (ushort)ForceAsioBufferSize
-            };
-        }
-
-        HasUnsavedAudioChanges =
-            !DeviceComparer.AreSettingsEqual(potentialDevice, _originalAudioSettings.PlaybackDevice) ||
-            SelectedSampleRate != _originalAudioSettings.SampleRate;
+            (true, _, _, _, _) => ("Audio_InfoBar_Title_Attention", "AudioConflict", NotificationType.Warning),
+            (_, not null, _, _, _) => ("Audio_InfoBar_Title_Error", "DeviceLoadFailed", NotificationType.Error),
+            (_, _, true, _, _) => ("Audio_InfoBar_Title_Attention", "DeviceOffline", NotificationType.Warning),
+            (_, _, _, null, _) => ("Audio_InfoBar_Title_Attention", "SelectOutput", NotificationType.Information),
+            _ when TargetBufferSize < MinimumLatency => ("Audio_InfoBar_Title_Attention", "LatencyHint", NotificationType.Warning),
+            (_, _, _, _, WavePlayerType.ASIO) => ("Audio_InfoBar_Title_Ready", "Audio_InfoBar_Message_AsioReady", NotificationType.Success),
+            (_, _, _, _, WavePlayerType.DirectSound) => ("Audio_InfoBar_Title_Attention", hasAsio
+                ? "Audio_InfoBar_Message_DirectSound_AsioAvailable" : "Audio_InfoBar_Message_DirectSound_WasapiAvailable", NotificationType.Warning),
+            _ when hasAsio => ("Audio_InfoBar_Title_Suggestion", "Audio_InfoBar_Message_AsioDetected", NotificationType.Information),
+            _ when IsExclusiveMode => ("Audio_InfoBar_Title_Ready", "Audio_InfoBar_Message_WasapiExclusiveReady", NotificationType.Success),
+            _ => ("Audio_InfoBar_Title_Attention", "Audio_InfoBar_Message_WasapiNonExclusive", NotificationType.Warning)
+        };
+        InfoBarTitle = UiText.Get(title);
+        InfoBarMessage = UiText.Get(message);
+        InfoBarSeverity = severity;
     }
 
-    private void ApplyOperationResult(AudioDeviceOperationResult result)
+    public void Dispose()
     {
-        if (result.IsSuccess)
-        {
-            DeviceErrorMessage = null;
-            DeviceFullErrorMessage = null;
-        }
-        else
-        {
-            DeviceErrorMessage = result.RollbackError is null
-                ? result.Error?.Message
-                : $"{result.Error?.Message} (rollback also failed: {result.RollbackError.Message})";
-            DeviceFullErrorMessage = result.RollbackError is null
-                ? result.Error?.ToString()
-                : $"{result.Error}\n\nRollback failure:\n{result.RollbackError}";
-        }
-
-        RefreshAsioTiming();
-        OnDeviceChanged?.Invoke(result.ActiveDevice);
-    }
-
-    internal void RefreshAsioTiming()
-    {
-        if (PlaybackEngine.CurrentDeviceDescription is not { WavePlayerType: WavePlayerType.ASIO } device) return;
-
-        var requested = device.ForceASIOBufferSize;
-        FramesPerBuffer = requested != 0 && requested != device.AsioBufferFrames
-            ? $"{requested} → {device.AsioBufferFrames}"
-            : device.AsioBufferFrames.ToString();
-        AsioOutputLatency = device.AsioActualSamples < 0 ? "—" : $"{device.AsioLatencyMs:F2} ms";
-        var stats = PlaybackEngine.Timing?.Read() ?? default;
-        AsioRenderTime = $"{stats.RenderP99Us:F1} / {stats.RenderP999Us:F1} µs";
-        AsioOverruns = stats.Overruns;
-        AsioKeyTime = stats.SampledHits == 0 ? "—" : $"{stats.KeyToFillP99Ms:F2} ms";
-        AsioKeyDetails = stats.SampledHits == 0 ? null : string.Format(SR.Audio_AsioKeyHint,
-            stats.DispatchP99Ms, stats.QueueP99Ms, stats.SampledHits);
-    }
-
-    private void ShowOperationFailure(string title, AudioDeviceOperationResult result) =>
-        ToastManager?.CreateToast()
-            .WithTitle(title)
-            .WithContent(DeviceErrorMessage ?? "Unknown audio device error.")
-            .OfType(NotificationType.Error)
-            .Dismiss().After(TimeSpan.FromSeconds(result.RollbackError is null ? 5 : 10))
-            .Dismiss().ByClicking()
-            .Queue();
-
-    private void PlaybackEngine_DeviceError(Exception ex)
-    {
-        _ = Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
-        {
-            DeviceErrorMessage = ex.Message;
-            DeviceFullErrorMessage = ex.ToString();
-            ToastManager?.CreateToast()
-                .WithTitle("Device Error")
-                .WithContent(ex.Message)
-                .OfType(NotificationType.Error)
-                .Dismiss().After(TimeSpan.FromSeconds(5))
-                .Dismiss().ByClicking()
-                .Queue();
-        });
+        _disposed = true;
+        _generation++;
+        _devices.AvailableDevicesChanged -= DevicesChanged;
+        Runtime.Changed -= OnRuntimeChanged;
+        Runtime.PropertyChanged -= OnRuntimePropertyChanged;
+        LocalizationService.Instance.PropertyChanged -= LanguageChanged;
     }
 }

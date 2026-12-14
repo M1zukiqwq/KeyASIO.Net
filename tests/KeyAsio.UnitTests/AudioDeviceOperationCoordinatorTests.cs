@@ -1,6 +1,6 @@
 using KeyAsio.Configuration;
 using KeyAsio.Core.Audio;
-using KeyAsio.Services;
+using KeyAsio.Application.Services;
 using KeyAsio.Sync.Abstractions;
 using Microsoft.Extensions.Logging;
 using Moq;
@@ -113,6 +113,82 @@ public sealed class AudioDeviceOperationCoordinatorTests
         audioCache.Verify(x => x.ClearCaches(), Times.Once);
     }
 
+    [Fact]
+    public async Task MissingDeviceIsNotAClearRequest()
+    {
+        var a = Device("A");
+        var settings = Settings(a, 48000);
+        var engine = new PlaybackEngineHarness(a, 48000);
+        using var coordinator = CreateCoordinator(settings, new(), engine, new());
+        var result = await coordinator.ApplyAsync(null, 48000, TestContext.Current.CancellationToken);
+        Assert.False(result.IsSuccess);
+        Assert.Equal(a, settings.Audio.PlaybackDevice);
+        Assert.Empty(engine.Events);
+    }
+
+    [Fact]
+    public async Task ReloadWaitingForAnApplyReadsTheNewConfiguration()
+    {
+        var a = Device("A");
+        var b = Device("B");
+        var settings = Settings(a, 48000);
+        var engine = new PlaybackEngineHarness(a, 48000) { StopFailuresRemaining = 1 };
+        using var coordinator = CreateCoordinator(settings, new(), engine, new());
+        var apply = coordinator.ApplyAsync(b, 96000, TestContext.Current.CancellationToken);
+        var reload = coordinator.ReloadAsync(TestContext.Current.CancellationToken);
+        Assert.True((await apply).IsSuccess);
+        Assert.Equal(b, (await reload).ActiveDevice);
+        Assert.Equal(96000, engine.Engine.Object.SourceWaveFormat.SampleRate);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PreviewCancelRestoresActualOutputAndLeavesSettingsAlone(bool originallyPlaying)
+    {
+        var a = Device("A");
+        var b = Device("B");
+        var settings = Settings(a, 48000);
+        var engine = new PlaybackEngineHarness(originallyPlaying ? a : null, 48000);
+        var persistence = new Mock<IAppSettingsPersistence>();
+        using var coordinator = CreateCoordinator(settings, persistence, engine, new());
+        var id = Guid.NewGuid();
+        var ct = TestContext.Current.CancellationToken;
+        Assert.True((await coordinator.PreviewAsync(id, b, 96000, ct)).IsSuccess);
+        Assert.Equal(a, settings.Audio.PlaybackDevice);
+        Assert.False((await coordinator.ClearAsync(ct)).IsSuccess);
+        Assert.False((await coordinator.CommitPreviewAsync(Guid.NewGuid(), (_, _) => Assert.Fail(), ct)).IsSuccess);
+        Assert.Equal(originallyPlaying ? a : null, (await coordinator.CancelPreviewAsync(id, ct)).ActiveDevice);
+        Assert.False(coordinator.IsPreviewActive);
+        persistence.Verify(p => p.Save(), Times.Never);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PreviewCommitDoesNotRestartOrKeepFailedOutput(bool fails)
+    {
+        var a = Device("A");
+        var b = Device("B");
+        var settings = Settings(a, 48000);
+        var engine = new PlaybackEngineHarness(a, 48000);
+        using var coordinator = CreateCoordinator(settings, new(), engine, new());
+        var id = Guid.NewGuid();
+        var ct = TestContext.Current.CancellationToken;
+        await coordinator.PreviewAsync(id, b, 96000, ct);
+        var result = await coordinator.CommitPreviewAsync(id, (d, rate) =>
+        {
+            if (fails) throw new IOException("locked");
+            settings.Audio.PlaybackDevice = d;
+            settings.Audio.SampleRate = rate;
+        }, ct);
+        Assert.Equal(!fails, result.IsSuccess);
+        Assert.Equal(fails ? a : b, result.ActiveDevice);
+        Assert.Equal(settings.Audio.PlaybackDevice, result.ActiveDevice);
+        Assert.Single(engine.Events, e => e == "start:B");
+        Assert.False(coordinator.IsPreviewActive);
+    }
+
     private static AudioDeviceOperationCoordinator CreateCoordinator(
         AppSettings settings,
         Mock<IAppSettingsPersistence> persistence,
@@ -140,57 +216,4 @@ public sealed class AudioDeviceOperationCoordinatorTests
         DeviceId = name,
         FriendlyName = name
     };
-
-    private sealed class PlaybackEngineHarness
-    {
-        private readonly IWavePlayer _device = Mock.Of<IWavePlayer>();
-        private IWavePlayer? _currentDevice;
-        private DeviceDescription? _description;
-        private WaveFormat _sourceFormat;
-
-        public PlaybackEngineHarness(DeviceDescription? initialDevice, int initialSampleRate)
-        {
-            _currentDevice = initialDevice is null ? null : _device;
-            _description = initialDevice;
-            _sourceFormat = new WaveFormat(initialSampleRate, 2);
-
-            Engine.SetupGet(x => x.CurrentDevice).Returns(() => _currentDevice);
-            Engine.SetupGet(x => x.CurrentDeviceDescription).Returns(() => _description);
-            Engine.SetupGet(x => x.SourceWaveFormat).Returns(() => _sourceFormat);
-            Engine.Setup(x => x.StopDevice()).Callback(() =>
-            {
-                Events.Add($"stop:{_description?.DeviceId}");
-                if (StopFailuresRemaining > 0)
-                {
-                    StopFailuresRemaining--;
-                    throw new IOException("transient stop failure");
-                }
-
-                _currentDevice = null;
-                _description = null;
-            });
-            Engine.Setup(x => x.StartDevice(It.IsAny<DeviceDescription?>(), It.IsAny<WaveFormat?>()))
-                .Callback((DeviceDescription? device, WaveFormat? format) =>
-                {
-                    Events.Add($"start:{device?.DeviceId}");
-                    var failure = StartFailure?.Invoke(device);
-                    if (failure is not null)
-                    {
-                        throw failure;
-                    }
-
-                    _currentDevice = device is null ? null : _device;
-                    _description = device;
-                    if (format is not null)
-                    {
-                        _sourceFormat = format;
-                    }
-                });
-        }
-
-        public Mock<IPlaybackEngine> Engine { get; } = new();
-        public List<string> Events { get; } = [];
-        public Func<DeviceDescription?, Exception?>? StartFailure { get; init; }
-        public int StopFailuresRemaining { get; set; }
-    }
 }

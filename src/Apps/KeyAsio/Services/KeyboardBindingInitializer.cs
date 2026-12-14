@@ -94,7 +94,7 @@ public class KeyboardBindingInitializer
         _cachedKeyOnlyChannels = 0;
     }
 
-    public void RegisterKeys(IEnumerable<HookKeys> keys)
+    private void RegisterKeys(IEnumerable<HookKeys> keys, bool strict)
     {
         foreach (var key in keys.Distinct())
         {
@@ -102,7 +102,7 @@ public class KeyboardBindingInitializer
             {
                 RegisterKey(key);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (!strict)
             {
                 _logger.LogWarning(ex, "Failed to register key {Key}", key);
             }
@@ -119,7 +119,7 @@ public class KeyboardBindingInitializer
         _registerList.Clear();
     }
 
-    public void RegisterAllKeys()
+    public void RegisterAllKeys(bool strict = false)
     {
         var keys = new HashSet<HookKeys>();
         if (_appSettings.Input.OsuKeys != null) keys.UnionWith(_appSettings.Input.OsuKeys);
@@ -133,7 +133,7 @@ public class KeyboardBindingInitializer
             }
         }
 
-        RegisterKeys(keys);
+        RegisterKeys(keys, strict);
     }
 
     private void Input_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -174,11 +174,12 @@ public class KeyboardBindingInitializer
                 int keyIndex = -1;
                 int keyTotal = 0;
 
+                var beatmap = _gameplaySessionManager.OsuFile;
                 if (sequencer is ManiaHitsoundSequencer)
                 {
-                    if (_gameplaySessionManager.OsuFile != null)
+                    if (beatmap?.Difficulty is { } difficulty)
                     {
-                        int keyCount = (int)_gameplaySessionManager.OsuFile.Difficulty.CircleSize;
+                        int keyCount = (int)difficulty.CircleSize;
                         if (_appSettings.Input.ManiaKeys.TryGetValue(keyCount, out var maniaKeys))
                         {
                             keyIndex = maniaKeys.IndexOf(hookKey);
@@ -188,7 +189,7 @@ public class KeyboardBindingInitializer
                 }
                 else
                 {
-                    var mode = _gameplaySessionManager.OsuFile?.General.Mode ?? GameMode.Circle;
+                    var mode = beatmap?.General?.Mode ?? GameMode.Circle;
                     List<HookKeys>? activeKeys = mode switch
                     {
                         GameMode.Taiko => _appSettings.Input.TaikoKeys,

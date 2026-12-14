@@ -728,4 +728,69 @@
   <data name="Wizard_SubTitle" xml:space="preserve">
     <value>いくつかの手順で KeyASIO を設定できます。</value>
   </data>
+  <data name="WaitingForSync" xml:space="preserve">
+    <value>同期待ち</value>
+  </data>
+  <data name="SyncPermissionStatus" xml:space="preserve">
+    <value>権限不足</value>
+  </data>
+  <data name="SyncPermissionHowToFix" xml:space="preserve">
+    <value>解決方法を見る</value>
+  </data>
+  <data name="SyncPermissionCopyCommand" xml:space="preserve">
+    <value>コマンドをコピー</value>
+  </data>
+  <data name="SyncPermissionCommandCopied" xml:space="preserve">
+    <value>修復コマンドをクリップボードにコピーしました。</value>
+  </data>
+  <data name="SyncPermissionOpenFolder" xml:space="preserve">
+    <value>フォルダを開く</value>
+  </data>
+  <data name="SyncPermissionCommandLabel" xml:space="preserve">
+    <value>修復コマンド（コマンドプロンプト / PowerShell）:</value>
+  </data>
+  <data name="SyncPermissionLowIntegrityTitle" xml:space="preserve">
+    <value>制限された権限（低整合性）で実行中</value>
+  </data>
+  <data name="SyncPermissionLowIntegritySummary" xml:space="preserve">
+    <value>低整合性レベルでは osu! プロセスの検出や設定の保存がブロックされます。</value>
+  </data>
+  <data name="SyncPermissionLowIntegrityToast" xml:space="preserve">
+    <value>KeyASIO が低整合性で実行されているため、osu! を検出できません。</value>
+  </data>
+  <data name="SyncPermissionLowIntegrityBody" xml:space="preserve">
+    <value>KeyASIO は現在 Windows の {0} 整合性レベルで実行されています。Windows の必須整合性制御により、低整合性アプリは通常の osu! プロセスのメモリ読み取りや AppData への設定保存がブロックされます。</value>
+  </data>
+  <data name="SyncPermissionCurrentFolder" xml:space="preserve">
+    <value>現在のフォルダ: {0}</value>
+  </data>
+  <data name="SyncPermissionInheritedRoot" xml:space="preserve">
+    <value>親フォルダから低整合性ラベルを継承しています: {0}</value>
+  </data>
+  <data name="SyncPermissionLowIntegritySteps" xml:space="preserve">
+    <value>解決方法:
+1. KeyASIO フォルダを通常のディレクトリ（例: D:\KeyASIO や C:\KeyASIO）へ移動し、再起動してください。
+2. またはコマンドプロンプト / PowerShell で以下のコマンドを実行して整合性レベルを「中（Medium）」に戻し、KeyASIO を再起動してください。</value>
+  </data>
+  <data name="SyncPermissionLowIntegrityRootNote" xml:space="preserve">
+    <value>ヒント: 親フォルダに新しく作成されるファイルへ低整合性が継承されないようにするには、次のコマンドも実行できます:
+{0}</value>
+  </data>
+  <data name="SyncPermissionLowIntegritySandboxNote" xml:space="preserve">
+    <value>サンドボックスや制限付きランチャーから起動した場合は、終了してからエクスプローラーから直接 KeyASIO.exe を起動してください。</value>
+  </data>
+  <data name="SyncPermissionAccessDeniedTitle" xml:space="preserve">
+    <value>osu! プロセスにアクセスできません</value>
+  </data>
+  <data name="SyncPermissionAccessDeniedSummary" xml:space="preserve">
+    <value>osu!（PID {0}）を検出しましたが、Windows によりアクセスが拒否されました。</value>
+  </data>
+  <data name="SyncPermissionAccessDeniedBody" xml:space="preserve">
+    <value>KeyASIO は osu!（PID {0}）を検出しましたが、プロセス情報やメモリの読み取りが Windows により拒否されました（ERROR_ACCESS_DENIED）。
+
+解決方法:
+1. osu! が「管理者としてこのプログラムを実行する」設定になっていないか確認してください。管理者権限を外し、osu! と KeyASIO の両方を通常ユーザー権限で実行することを推奨します。
+2. osu! を管理者権限で実行する必要がある場合は、KeyASIO も管理者として実行し、権限レベルを一致させてください。
+3. セキュリティソフトやサンドボックスが KeyASIO のアクセスをブロックしていないか確認し、必要に応じて除外設定を追加してください。</value>
+  </data>
 </root>

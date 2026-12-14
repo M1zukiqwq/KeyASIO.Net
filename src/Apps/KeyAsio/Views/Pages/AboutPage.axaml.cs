@@ -14,9 +14,9 @@ public partial class AboutPage : UserControl
 
     private void OnLoaded(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel vm)
+        if (DataContext is AboutPageViewModel vm)
         {
-            vm.About.EnsureSupportersLoaded();
+            vm.EnsureSupportersLoaded();
         }
     }
 }

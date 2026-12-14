@@ -10,6 +10,10 @@ public static class MemoryReadHelper
     private const int PtrSize = 4; // osu! is a 32-bit process
 
     public static bool TryGetManagedString(IMemoryReader memoryReader, IntPtr stringRefAddress, out string result)
+        => TryGetManagedString(memoryReader, stringRefAddress, null, out result);
+
+    internal static bool TryGetManagedString(IMemoryReader memoryReader, IntPtr stringRefAddress,
+        string? cached, out string result)
     {
         result = string.Empty;
         if (!TryGetPointer(memoryReader, stringRefAddress, out var stringPointer)) return false;
@@ -19,11 +23,11 @@ public static class MemoryReadHelper
         if (length is > ushort.MaxValue or < 0) return false; // Sometimes got huge size
         if (length == 0) return true;
 
-        return TryGetString(memoryReader, stringPointer + 8, length * 2, out result);
+        return TryGetString(memoryReader, stringPointer + 8, length * 2, cached, out result);
     }
 
     private static bool TryGetString(IMemoryReader memoryReader, IntPtr elementStartPointer, int bytesCount,
-        out string result)
+        string? cached, out string result)
     {
         result = string.Empty;
         byte[]? buffer = null;
@@ -39,7 +43,9 @@ public static class MemoryReadHelper
                 return false;
             }
 
-            result = Encoding.Unicode.GetString(span);
+            result = cached != null && span.SequenceEqual(MemoryMarshal.AsBytes(cached.AsSpan()))
+                ? cached
+                : Encoding.Unicode.GetString(span);
             return true;
         }
         finally

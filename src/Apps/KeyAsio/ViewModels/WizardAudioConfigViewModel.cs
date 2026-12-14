@@ -1,6 +1,9 @@
 using System.Collections.ObjectModel;
 using Avalonia.Controls.Notifications;
 using Avalonia.Threading;
+using KeyAsio.Application.Localization;
+using KeyAsio.Application.Services;
+using KeyAsio.Application.Plugins;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KeyAsio.Configuration;
@@ -37,6 +40,12 @@ public partial class WizardAudioConfigViewModel : ViewModelBase
     private readonly IWizardTestSoundService _testSoundService;
     private readonly ISukiToastManager _toastManager;
     private readonly AppSettings _appSettings;
+    private readonly PluginSettingsAdapter _plugins;
+    private readonly Guid _owner = Guid.NewGuid();
+    private readonly CancellationTokenSource _life = new();
+    private Task _transition = Task.CompletedTask;
+    private bool _hasPreview;
+    private int _refresh;
     private IReadOnlyList<DeviceDescription> _allAudioDevices = [];
 
     public WizardAudioConfigViewModel(
@@ -45,8 +54,10 @@ public partial class WizardAudioConfigViewModel : ViewModelBase
         ISukiToastManager toastManager,
         AppSettings appSettings,
         IPluginManager pluginManager,
-        IWizardTestSoundService testSoundService)
+        IWizardTestSoundService testSoundService,
+        PluginSettingsAdapter plugins)
     {
+        _plugins = plugins;
         _audioDeviceManager = audioDeviceManager;
         _deviceOperations = deviceOperations;
         _testSoundService = testSoundService;
@@ -58,9 +69,11 @@ public partial class WizardAudioConfigViewModel : ViewModelBase
         AvailableDriverTypes = [WavePlayerType.ASIO, WavePlayerType.WASAPI];
         SelectedDriverType = WavePlayerType.ASIO;
 
-        _ = LoadDevicesAsync();
+        _audioDeviceManager.AvailableDevicesChanged += DevicesChanged;
+        Initialization = LoadDevicesAsync();
     }
 
+    public Task Initialization { get; }
     public bool IsProMixAvailable { get; }
 
     [ObservableProperty]
@@ -129,6 +142,11 @@ public partial class WizardAudioConfigViewModel : ViewModelBase
     public partial bool ShowHardwareDriverWarning { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanGoForward))]
+    public partial bool IsLoading { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanGoForward))]
     public partial bool IsValidationRunning { get; set; }
 
     [ObservableProperty]
@@ -139,8 +157,7 @@ public partial class WizardAudioConfigViewModel : ViewModelBase
     public partial string ValidationMessage { get; set; } = "";
 
     [ObservableProperty]
-    public partial string ValidationInstruction { get; set; } =
-        "请在 osu! 选图页播放音乐并按键，确认音乐与软件音效均正常。";
+    public partial string ValidationInstruction { get; set; } = "";
 
     [ObservableProperty]
     public partial string ProMixRequiredMessage { get; set; } = "";
@@ -154,60 +171,93 @@ public partial class WizardAudioConfigViewModel : ViewModelBase
 
     public async Task<bool> TryGoBackAsync()
     {
+        if (IsSelectionMode) return false;
         if (CurrentAudioSubStep == AudioSubStep.Configuration)
         {
-            await BackToSelection();
-            return true;
+            SelectedMode = WizardMode.NotSelected;
+            CurrentAudioSubStep = AudioSubStep.Selection;
         }
-
-        if (CurrentAudioSubStep is AudioSubStep.ConcurrencyCheck
-            or AudioSubStep.AlternativeDeviceCheck
-            or AudioSubStep.ProMixRequired
-            or AudioSubStep.Validation)
-        {
-            await ReturnToConfigurationAsync();
-            return true;
-        }
-
-        return false;
+        else await ReturnToConfigurationAsync();
+        return true;
     }
 
     public async Task<bool> TryGoForwardAsync()
     {
-        if (CurrentAudioSubStep == AudioSubStep.Configuration)
-        {
-            await ApplyAndTestConfig();
-            return true;
-        }
-
-        if (CurrentAudioSubStep == AudioSubStep.Validation)
-        {
-            if (ValidationSuccess)
-            {
-                // Allow proceeding to next main step
-                return false;
-            }
-            else
-            {
-                // Retry
-                await ApplyAndTestConfig();
-                return true;
-            }
-        }
-
-        return false;
+        if (IsValidationStep && ValidationSuccess) return false;
+        if (CurrentAudioSubStep is AudioSubStep.Configuration or AudioSubStep.Validation)
+            await RunTransitionAsync(ApplyAndTestConfigAsync);
+        return true;
     }
 
-    public bool CanGoForward
+    public bool CanGoForward => !_life.IsCancellationRequested && !IsLoading && !IsValidationRunning &&
+        (IsValidationStep || ((IsHardwareConfig || IsSoftwareConfig) && SelectedAudioDevice != null));
+
+    private Task RunTransitionAsync(Func<Task> action)
     {
-        get
+        if (_life.IsCancellationRequested || IsValidationRunning) return _transition;
+        return _transition = RunAsync();
+
+        async Task RunAsync()
         {
-            if (IsSelectionMode) return false;
-            if (IsHardwareConfig) return SelectedAudioDevice != null;
-            if (IsSoftwareConfig) return SelectedAudioDevice != null;
-            if (IsValidationStep) return true; // Can always retry or proceed if success
-            return false;
+            IsValidationRunning = true;
+            try { await action(); }
+            catch (OperationCanceledException) when (_life.IsCancellationRequested) { }
+            catch (Exception ex)
+            {
+                await RestoreAsync();
+                ValidationMessage = UiText.Get("PreviewFailed", ex.Message);
+                CurrentAudioSubStep = AudioSubStep.Validation;
+            }
+            finally { IsValidationRunning = false; }
         }
+    }
+
+    public void CancelPending()
+    {
+        if (_life.IsCancellationRequested) return;
+        _audioDeviceManager.AvailableDevicesChanged -= DevicesChanged;
+        _life.Cancel();
+        StopTestSound();
+    }
+
+    public async Task CloseAsync()
+    {
+        CancelPending();
+        await _transition;
+        await RestoreAsync();
+        _life.Dispose();
+    }
+
+    private async Task RestoreAsync()
+    {
+        StopTestSound();
+        ValidationSuccess = IsAudioConfigFinished = false;
+        if (!_hasPreview) return;
+        _hasPreview = false;
+        var result = await _deviceOperations.CancelPreviewAsync(_owner);
+        _plugins.SetMixingPreview(null);
+        if (!result.IsSuccess)
+            _toastManager.CreateToast().WithTitle(UiText.Get("DeviceFault"))
+                .WithContent(UiText.Get("RollbackFailed", result.Error?.Message))
+                .OfType(NotificationType.Error).Queue();
+    }
+
+    public async Task<bool> CommitAsync(Action<DeviceDescription, int> commit)
+    {
+        if (!_hasPreview || !ValidationSuccess || _life.IsCancellationRequested) return false;
+        var saved = false;
+        await RunTransitionAsync(async () =>
+        {
+            var result = await _deviceOperations.CommitPreviewAsync(_owner, commit, _life.Token);
+            _hasPreview = false;
+            saved = result.IsSuccess;
+            _plugins.SetMixingPreview(null);
+            if (saved) return;
+            ValidationSuccess = IsAudioConfigFinished = false;
+            ValidationMessage = UiText.Get("PreviewFailed", result.Error?.Message);
+            CurrentAudioSubStep = AudioSubStep.Validation;
+        });
+        return saved;
     }
 
     public void StopTestSound()
@@ -229,170 +279,90 @@ public partial class WizardAudioConfigViewModel : ViewModelBase
     {
         StopTestSound();
         SelectedMode = mode;
-        if (mode == WizardMode.Hardware)
-        {
-            _appSettings.Sync.EnableMixSync = false;
-            SelectedDriverType = WavePlayerType.ASIO;
-            UpdateDeviceList(_allAudioDevices);
-        }
-        else if (mode == WizardMode.Software)
-        {
-            _appSettings.Sync.EnableMixSync = true;
-            CheckVirtualDriver();
-            SelectedDriverType = WavePlayerType.WASAPI;
-            UpdateDeviceList(_allAudioDevices);
-        }
-
+        SelectedDriverType = mode == WizardMode.Hardware ? WavePlayerType.ASIO : WavePlayerType.WASAPI;
+        UpdateDeviceList(_allAudioDevices);
         CurrentAudioSubStep = AudioSubStep.Configuration;
     }
 
-    [RelayCommand]
-    private async Task BackToSelection()
+    private async Task ApplyAndTestConfigAsync()
     {
-        StopTestSound();
-        SelectedMode = WizardMode.NotSelected;
-        CurrentAudioSubStep = AudioSubStep.Selection;
-        IsAudioConfigFinished = false;
-        ValidationSuccess = false;
-        await _deviceOperations.DeactivateAsync();
-    }
-
-    [RelayCommand]
-    private async Task ApplyAndTestConfig()
-    {
-        StopTestSound();
         CurrentAudioSubStep = AudioSubStep.Validation;
-        IsValidationRunning = true;
-        ValidationMessage = "正在初始化音频引擎…";
-        ValidationSuccess = false;
-
-        if (SelectedAudioDevice is null)
+        ValidationMessage = UiText.Get("StartingOutput");
+        ValidationSuccess = IsAudioConfigFinished = false;
+        if (SelectedAudioDevice is not { } device)
         {
-            ValidationMessage = "请选择音频设备";
-            IsValidationRunning = false;
+            ValidationMessage = UiText.Get("SelectOutput");
             return;
         }
 
-        var result = await _deviceOperations.ApplyAsync(SelectedAudioDevice, _appSettings.Audio.SampleRate);
-        if (result.IsSuccess)
+        var result = await _deviceOperations.PreviewAsync(_owner, device, _appSettings.Audio.SampleRate, _life.Token);
+        _hasPreview = result.IsSuccess;
+        if (_life.IsCancellationRequested) return;
+        if (!result.IsSuccess)
         {
-            if (SelectedMode == WizardMode.Hardware)
-            {
-                try
-                {
-                    _testSoundService.Start();
-                    IsConcurrencyTestSoundPlaying = true;
-                    CurrentAudioSubStep = AudioSubStep.ConcurrencyCheck;
-                    ValidationMessage = "独占设备已就绪";
-                }
-                catch (Exception exception)
-                {
-                    ValidationSuccess = false;
-                    ValidationMessage = $"测试音播放失败：{exception.Message}";
-                }
-            }
-            else
-            {
-                ValidationSuccess = true;
-                IsAudioConfigFinished = true;
-                ValidationMessage = "配置成功";
-                ValidationInstruction =
-                    "请在 osu! 中选择虚拟声卡并进入选图页，确认音乐自动播放后按键，验证软件音效正常。";
-            }
-        }
-        else
-        {
-            ValidationSuccess = false;
-            ValidationMessage = $"初始化失败：{result.Error?.Message ?? "未知错误"}";
-            IsAudioConfigFinished = false;
-        }
-
-        IsValidationRunning = false;
-    }
-
-    [RelayCommand]
-    private void ConfirmSameDeviceAudio()
-    {
-        CompleteHardwareRouting(
-            "设备配置完成",
-            "保持 osu! 使用当前设备，将其全局延迟调整至 -40ms 左右，选一张谱面用 Auto 游玩，确认软件音效与游戏音乐均正常。");
-    }
-
-    [RelayCommand]
-    private async Task ReportSameDeviceSilent()
-    {
-        if (HasAlternativeGameDevices)
-        {
-            CurrentAudioSubStep = AudioSubStep.AlternativeDeviceCheck;
+            ValidationMessage = UiText.Get("PreviewFailed", result.Error?.Message);
             return;
         }
 
-        await RequireProMixAsync("系统只检测到一个播放设备，且不支持 ASIO/WASAPI 同时共享。");
+        _plugins.SetMixingPreview(SelectedMode == WizardMode.Software);
+        if (SelectedMode == WizardMode.Hardware)
+        {
+            _testSoundService.Start();
+            IsConcurrencyTestSoundPlaying = true;
+            CurrentAudioSubStep = AudioSubStep.ConcurrencyCheck;
+        }
+        else CompleteRouting("SoftwareInstructions");
     }
 
     [RelayCommand]
-    private void ConfirmAlternativeDeviceAudio()
+    private void ConfirmSameDeviceAudio() => CompleteRouting("SharedInstructions");
+
+    [RelayCommand]
+    private Task ReportSameDeviceSilent()
     {
-        CompleteHardwareRouting(
-            "设备配置完成",
-            "保持 osu! 使用当前能听到声音的设备，选一张谱面用 Auto 游玩，确认软件音效与游戏音乐在两个设备上均正常。\n\n注意：需自行 DIY（如使用外部混音器）将两路输出合并到耳机。");
+        if (!HasAlternativeGameDevices) return RequireProMixAsync("NoSecondOutput");
+        CurrentAudioSubStep = AudioSubStep.AlternativeDeviceCheck;
+        return Task.CompletedTask;
     }
 
     [RelayCommand]
-    private async Task ReportNoAlternativeDevice()
-    {
-        await RequireProMixAsync("未找到能让 osu! 正常播放的其他设备，当前硬件组合无法手动分流。");
-    }
+    private void ConfirmAlternativeDeviceAudio() => CompleteRouting("SeparateInstructions");
 
     [RelayCommand]
-    private async Task RetryHardwareSetup()
-    {
-        await ReturnToConfigurationAsync();
-    }
+    private Task ReportNoAlternativeDevice() => RequireProMixAsync("NoAlternativeOutput");
+
+    [RelayCommand]
+    private Task RetryHardwareSetup() => ReturnToConfigurationAsync();
 
     [RelayCommand(CanExecute = nameof(IsProMixAvailable))]
-    private async Task SwitchToProMix()
+    private Task SwitchToProMix() => RunTransitionAsync(async () =>
     {
-        StopTestSound();
-        await _deviceOperations.DeactivateAsync();
+        await RestoreAsync();
+        if (!_life.IsCancellationRequested) SelectMode(WizardMode.Software);
+    });
 
-        SelectedMode = WizardMode.Software;
-        _appSettings.Sync.EnableMixSync = true;
-        SelectedDriverType = WavePlayerType.WASAPI;
-        UpdateDeviceList(_allAudioDevices);
-        CheckVirtualDriver();
-        CurrentAudioSubStep = AudioSubStep.Configuration;
-    }
-
-    private void CompleteHardwareRouting(string title, string instruction)
+    private void CompleteRouting(string instructionKey)
     {
+        if (!_hasPreview || _life.IsCancellationRequested) return;
         StopTestSound();
-        ValidationSuccess = true;
-        IsAudioConfigFinished = true;
-        ValidationMessage = title;
-        ValidationInstruction = instruction;
+        ValidationSuccess = IsAudioConfigFinished = true;
+        ValidationMessage = UiText.Get("OutputReady");
+        ValidationInstruction = UiText.Get(instructionKey);
         CurrentAudioSubStep = AudioSubStep.Validation;
     }
 
-    private async Task RequireProMixAsync(string message)
+    private Task RequireProMixAsync(string reason) => RunTransitionAsync(async () =>
     {
-        StopTestSound();
-        await _deviceOperations.DeactivateAsync();
-        ProMixRequiredMessage = message;
-        ValidationSuccess = false;
-        IsAudioConfigFinished = false;
+        await RestoreAsync();
+        ProMixRequiredMessage = UiText.Get(reason);
         CurrentAudioSubStep = AudioSubStep.ProMixRequired;
-    }
+    });
 
-    private async Task ReturnToConfigurationAsync()
+    private Task ReturnToConfigurationAsync() => RunTransitionAsync(async () =>
     {
-        StopTestSound();
-        IsValidationRunning = false;
-        ValidationSuccess = false;
-        IsAudioConfigFinished = false;
-        await _deviceOperations.DeactivateAsync();
+        await RestoreAsync();
         CurrentAudioSubStep = AudioSubStep.Configuration;
-    }
+    });
 
     [RelayCommand]
     private void DownloadVirtualDriver()
@@ -409,7 +379,7 @@ public partial class WizardAudioConfigViewModel : ViewModelBase
         catch (Exception ex)
         {
             _toastManager.CreateToast()
-                .WithTitle("无法打开链接")
+                .WithTitle(UiText.Get("LinkFailed"))
                 .WithContent(ex.Message)
                 .OfType(NotificationType.Error)
                 .Queue();
@@ -417,22 +387,44 @@ public partial class WizardAudioConfigViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void RetryVirtualDriverCheck()
-    {
-        CheckVirtualDriver();
-    }
+    private Task RetryVirtualDriverCheck() => LoadDevicesAsync(true);
 
-
-    private async Task LoadDevicesAsync()
+    private void DevicesChanged() => Dispatcher.UIThread.Post(() =>
     {
-        var devices = await _audioDeviceManager.GetCachedAvailableDevicesAsync();
-        _allAudioDevices = devices;
-        HasAlternativeGameDevices = devices
-            .Where(device => device.WavePlayerType == WavePlayerType.WASAPI && device.DeviceId is not null)
-            .Select(device => device.DeviceId)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Count() > 1;
-        UpdateDeviceList(devices);
+        if (!_life.IsCancellationRequested && !_hasPreview && !IsValidationRunning) _ = LoadDevicesAsync();
+    }, DispatcherPriority.Background);
+
+    private async Task LoadDevicesAsync(bool refresh = false)
+    {
+        var revision = ++_refresh;
+        IsLoading = true;
+        try
+        {
+            if (refresh) _audioDeviceManager.ClearCache();
+            var devices = await _audioDeviceManager.GetCachedAvailableDevicesAsync();
+            if (revision != _refresh || _life.IsCancellationRequested) return;
+            _allAudioDevices = devices;
+            var outputs = devices.Where(d => d.WavePlayerType == WavePlayerType.WASAPI).ToArray();
+            HasAlternativeGameDevices = outputs.Where(d => d.DeviceId != null)
+                .Select(d => d.DeviceId).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1;
+            IsVirtualDriverDetected = outputs.Any(d =>
+                d.FriendlyName?.Contains("CABLE", StringComparison.OrdinalIgnoreCase) == true ||
+                d.FriendlyName?.Contains("VoiceMeeter", StringComparison.OrdinalIgnoreCase) == true);
+            ShowVirtualDriverWarning = !IsVirtualDriverDetected;
+            VirtualDriverWarning = UiText.Get(IsVirtualDriverDetected ? "Wizard_VirtualDriver_Detected" : "NoVirtualDriver");
+            UpdateDeviceList(devices);
+        }
+        catch (Exception ex)
+        {
+            if (revision != _refresh || _life.IsCancellationRequested) return;
+            _allAudioDevices = [];
+            UpdateDeviceList([]);
+            ShowVirtualDriverWarning = true;
+            VirtualDriverWarning = UiText.Get("DeviceLoadFailed");
+            _toastManager.CreateToast().WithTitle(VirtualDriverWarning).WithContent(ex.Message)
+                .OfType(NotificationType.Error).Queue();
+        }
+        finally { if (revision == _refresh) IsLoading = false; }
     }
 
     partial void OnSelectedDriverTypeChanged(WavePlayerType value)
@@ -453,15 +445,16 @@ public partial class WizardAudioConfigViewModel : ViewModelBase
                 : device)
             .ToList();
 
+        var previous = SelectedAudioDevice?.WavePlayerType == SelectedDriverType
+            ? SelectedAudioDevice : _appSettings.Audio.PlaybackDevice;
         AvailableAudioDevices = new ObservableCollection<DeviceDescription>(filtered);
-        SelectedAudioDevice = AvailableAudioDevices.FirstOrDefault();
+        SelectedAudioDevice = filtered.FirstOrDefault(d => DeviceComparer.Instance.Equals(d, previous)) ?? filtered.FirstOrDefault();
 
         if (SelectedMode == WizardMode.Hardware)
         {
             ShowHardwareDriverWarning = AvailableAudioDevices.Count == 0;
             HardwareDriverWarning = SelectedDriverType == WavePlayerType.ASIO
-                ? "未检测到 ASIO 驱动，请切换为 WASAPI 独占。"
-                : "未检测到可用的 WASAPI 播放设备，请尝试 ASIO 或改用 ProMix。";
+                ? UiText.Get("NoAsio") : UiText.Get("NoWasapi");
         }
         else
         {
@@ -469,27 +462,4 @@ public partial class WizardAudioConfigViewModel : ViewModelBase
         }
     }
 
-    private void CheckVirtualDriver()
-    {
-        // Simple check for VB-Cable or Voicemeeter
-        // This is a simplified check.
-        Dispatcher.UIThread.InvokeAsync(async () =>
-        {
-            var devices = await _audioDeviceManager.GetCachedAvailableDevicesAsync();
-            var wasapiDevices = devices.Where(d => d.WavePlayerType == WavePlayerType.WASAPI).ToList();
-            IsVirtualDriverDetected = wasapiDevices.Any(d =>
-                d.FriendlyName?.Contains("CABLE", StringComparison.OrdinalIgnoreCase) == true ||
-                d.FriendlyName?.Contains("VoiceMeeter", StringComparison.OrdinalIgnoreCase) == true);
-
-            if (!IsVirtualDriverDetected)
-            {
-                ShowVirtualDriverWarning = true;
-                VirtualDriverWarning = "未检测到虚拟声卡，建议安装以获得完整体验";
-            }
-            else
-            {
-                ShowVirtualDriverWarning = false;
-            }
-        });
-    }
 }

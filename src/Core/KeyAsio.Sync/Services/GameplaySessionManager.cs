@@ -3,9 +3,11 @@ using System.Runtime.CompilerServices;
 using Coosu.Beatmap;
 using Coosu.Beatmap.Sections.GamePlay;
 using KeyAsio.Common;
+using KeyAsio.Configuration.Models;
 using KeyAsio.Core.Audio;
 using KeyAsio.Core.OsuAudio.Hitsounds;
 using KeyAsio.Core.OsuAudio.Hitsounds.Playback;
+using KeyAsio.Plugins.Contracts.Sync;
 using KeyAsio.Sync.Events;
 using Microsoft.Extensions.Logging;
 
@@ -58,6 +60,7 @@ public class GameplaySessionManager
 
     public string? AudioFilename { get; internal set; }
     public string? BeatmapFolder { get; private set; }
+    internal int InitialMemoryTime { get; private set; } = int.MinValue;
     public IReadOnlyList<PlaybackEvent> PlaybackList => _beatmapHitsoundLoader.PlaybackList;
     public List<SampleEvent> KeyList => _beatmapHitsoundLoader.KeyList;
 
@@ -129,7 +132,7 @@ public class GameplaySessionManager
             // Parsing is mostly synchronous. Keep it off the stable timing reader.
             var mods = _syncSessionContext.PlayMods;
             var (osuFile, events) = await Task.Run(() =>
-                _beatmapHitsoundLoader.LoadBeatmapAsync(folder, beatmapFilename, mods, resourceCatalog));
+                LoadForSessionAsync(version, folder, beatmapFilename, mods, resourceCatalog));
 
             lock (_sessionLock)
             {
@@ -146,7 +149,11 @@ public class GameplaySessionManager
                     : folder;
 
                 PerformCache(folder, AudioFilename, resourceCatalog, cacheContextKey);
+                // The stable preview clock can reset while the queues are being built.
+                // Publish its raw position with IsStarted so the first tick can see a missed rewind.
+                var memoryTime = _syncSessionContext.BaseMemoryTime;
                 var playTime = _syncSessionContext.PlayTime;
+                InitialMemoryTime = Math.Min(memoryTime, playTime);
                 _beatmapHitsoundLoader.ResetNodes(CurrentHitsoundSequencer, playTime, _syncSessionContext.PlaybackRate);
                 _gameplayAudioService.PrecacheMusicAndSkinInBackground();
 
@@ -168,6 +175,33 @@ public class GameplaySessionManager
         {
             _logger.LogError(ex, "Error while starting a beatmap. Filename: {BeatmapFilename}. FilenameReal: {OsuFile}",
                 beatmapFilename, OsuFile);
+        }
+    }
+
+    private async Task<(OsuFile? File, IReadOnlyList<PlaybackEvent> Events)> LoadForSessionAsync(
+        int version, string folder, string filename, Mods mods, IBeatmapResourceCatalog? resourceCatalog)
+    {
+        // Stable can expose a filename before it is readable. A later scan of the
+        // same path won't raise BeatmapChanged, so retry briefly off the timing thread.
+        bool CanRetry() => resourceCatalog == null && _syncSessionContext.ClientType == GameClientType.Stable &&
+                           _syncSessionContext.OsuStatus == OsuMemoryStatus.Playing &&
+                           version == Volatile.Read(ref _sessionVersion);
+
+        for (int delayMs = 100; ; delayMs *= 2)
+        {
+            var retry = delayMs <= 800 && CanRetry();
+            try
+            {
+                var result = await _beatmapHitsoundLoader.LoadBeatmapAsync(folder, filename, mods, resourceCatalog);
+                if (result.File != null || !retry) return result;
+            }
+            catch (IOException ex) when (retry)
+            {
+                _logger.LogDebug(ex, "Beatmap temporarily unavailable, retrying in {Delay} ms.", delayMs);
+            }
+
+            await Task.Delay(delayMs);
+            if (!CanRetry()) return (null, []);
         }
     }
 

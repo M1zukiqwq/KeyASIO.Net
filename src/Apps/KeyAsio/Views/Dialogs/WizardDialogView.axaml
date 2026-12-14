@@ -15,22 +15,19 @@
   <UserControl.Resources>
     <converters:I18NConverter x:Key="I18NConverter" />
   </UserControl.Resources>
-  <Design.DataContext>
-    <vm:WizardViewModel />
-  </Design.DataContext>
 
   <Grid RowDefinitions="Auto,*,Auto">
     <!--  Header / Stepper  -->
     <suki:Stepper
       AlternativeStyle="True"
-      Index="{Binding StepIndex}"
+      Index="{Binding StepIndex, Mode=OneWay}"
       Steps="{Binding Steps}" />
 
     <!--  Content  -->
     <Carousel
       Grid.Row="1"
       Margin="20"
-      SelectedIndex="{Binding StepIndex}">
+      SelectedIndex="{Binding StepIndex, Mode=OneWay}">
       <Carousel.PageTransition>
         <PageSlide Orientation="Horizontal" Duration="0.5" />
       </Carousel.PageTransition>
@@ -122,7 +119,7 @@
           <TextBlock
             HorizontalAlignment="Center"
             Classes="h3"
-            Text="连接 osu!" />
+            Text="{I18N ConnectGame}" />
           <suki:GlassCard Padding="0">
             <StackPanel>
               <!--  Status Section  -->
@@ -146,7 +143,7 @@
                   Margin="15,0"
                   VerticalAlignment="Center"
                   Spacing="4">
-                  <TextBlock FontWeight="DemiBold" Text="游戏集成状态" />
+                  <TextBlock FontWeight="DemiBold" Text="{I18N GameStatus}" />
                   <TextBlock
                     FontSize="13"
                     Opacity="0.7"
@@ -164,7 +161,7 @@
                       Width="16"
                       Height="16"
                       Kind="FolderSearchOutline" />
-                    <TextBlock Text="选择路径" />
+                    <TextBlock Text="{I18N ChooseGame}" />
                   </StackPanel>
                 </Button>
               </Grid>
@@ -182,9 +179,9 @@
                   <TextBlock
                     FontSize="12"
                     Opacity="0.6"
-                    Text="自动读取并应用游戏内的皮肤音效" />
+                    Text="{I18N AutoSkinHint}" />
                 </StackPanel>
-                <ToggleSwitch Grid.Column="1" IsChecked="{Binding AppSettings.Paths.AllowAutoLoadSkins}" />
+                <ToggleSwitch Grid.Column="1" IsChecked="{Binding AllowAutoLoadSkins}" />
               </Grid>
             </StackPanel>
           </suki:GlassCard>
@@ -225,11 +222,11 @@
       <Button
         Classes="Flat"
         Command="{Binding SkipCommand}"
-        Content="{I18N {x:Static lang:SRKeys.Wizard_Skip}}" />
+        Content="{Binding SkipButtonText}" />
       <Button
         Command="{Binding PreviousCommand}"
         Content="{Binding PreviousButtonText, Converter={StaticResource I18NConverter}}"
-        IsVisible="{Binding StepIndex, Converter={x:Static ObjectConverters.NotEqual}, ConverterParameter=0}" />
+        IsVisible="{Binding CanGoBack}" />
       <Button
         Classes="Flat Primary"
         Command="{Binding NextCommand}"

@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.ComponentModel;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -40,8 +41,10 @@ public sealed class ProcessMemoryReader64 : IDisposable
         _handle = OpenProcess(ProcessVmRead | ProcessQueryInformation, false, (uint)processId);
         if (_handle == 0)
         {
+            var error = Marshal.GetLastWin32Error();
             throw new InvalidOperationException(
-                $"OpenProcess failed for PID {processId} (Win32 error {Marshal.GetLastWin32Error()}).");
+                $"OpenProcess failed for PID {processId} (Win32 error {error}).",
+                new Win32Exception(error));
         }
     }
 

@@ -3,6 +3,8 @@ using Avalonia.Threading;
 using KeyAsio.Core.Audio;
 using KeyAsio.Configuration;
 using KeyAsio.Services;
+using KeyAsio.Application.Services;
+using KeyAsio.Application.Plugins;
 using KeyAsio.Plugins.Contracts;
 using KeyAsio.ViewModels;
 using Moq;
@@ -32,15 +34,18 @@ public class WizardAudioConfigViewModelTests
         proMixPlugin.SetupGet(plugin => plugin.Id).Returns("KeyAsio.Plugins.ProMix");
         _mockPluginManager.Setup(manager => manager.GetAllPlugins()).Returns([proMixPlugin.Object]);
 
+        _mockDeviceOperations.Setup(x => x.CancelPreviewAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AudioDeviceOperationResult(true, null));
+
         // Default setup for device manager
         _mockDeviceManager.Setup(m => m.GetCachedAvailableDevicesAsync())
             .ReturnsAsync(new List<DeviceDescription>());
         _mockDeviceOperations
-            .Setup(x => x.ApplyAsync(
-                It.IsAny<DeviceDescription?>(),
+            .Setup(x => x.PreviewAsync(It.IsAny<Guid>(),
+                It.IsAny<DeviceDescription>(),
                 It.IsAny<int>(),
                 It.IsAny<CancellationToken>()))
-            .Returns((DeviceDescription? device, int sampleRate, CancellationToken cancellationToken) =>
+            .Returns((Guid id, DeviceDescription device, int sampleRate, CancellationToken cancellationToken) =>
                 Task.FromResult(new AudioDeviceOperationResult(true, device)));
     }
 
@@ -52,7 +57,8 @@ public class WizardAudioConfigViewModelTests
             _mockToastManager.Object,
             _appSettings,
             _mockPluginManager.Object,
-            _mockTestSoundService.Object);
+            _mockTestSoundService.Object,
+            new PluginSettingsAdapter(_appSettings, Mock.Of<IAppSettingsPersistence>()));
     }
 
     [AvaloniaFact]
@@ -167,22 +173,15 @@ public class WizardAudioConfigViewModelTests
     }
 
     [AvaloniaFact]
-    public void SelectMode_UpdatesEnableMixSync()
+    public void SelectMode_OnlyChangesDraftUntilCommit()
     {
         var vm = CreateViewModel();
-
-        // Default should be whatever AppSettings default is (likely false or true depending on initialization, but we can set it explicitly to test toggling)
         _appSettings.Sync.EnableMixSync = true;
-
-        // Select Hardware (Manual) -> should become false
         vm.SelectModeCommand.Execute(WizardMode.Hardware);
-        Dispatcher.UIThread.RunJobs();
-        Assert.False(_appSettings.Sync.EnableMixSync);
-
-        // Select Software (ProMix) -> should become true
-        vm.SelectModeCommand.Execute(WizardMode.Software);
-        Dispatcher.UIThread.RunJobs();
         Assert.True(_appSettings.Sync.EnableMixSync);
+        _appSettings.Sync.EnableMixSync = false;
+        vm.SelectModeCommand.Execute(WizardMode.Software);
+        Assert.False(_appSettings.Sync.EnableMixSync);
     }
 
     [AvaloniaFact]
@@ -251,7 +250,7 @@ public class WizardAudioConfigViewModelTests
         Assert.True(result);
         Assert.Equal(AudioSubStep.Validation, vm.CurrentAudioSubStep);
         Assert.True(vm.ValidationSuccess);
-        _mockDeviceOperations.Verify(x => x.ApplyAsync(
+        _mockDeviceOperations.Verify(x => x.PreviewAsync(It.IsAny<Guid>(),
             device,
             _appSettings.Audio.SampleRate,
             It.IsAny<CancellationToken>()), Times.Once);
@@ -267,8 +266,8 @@ public class WizardAudioConfigViewModelTests
         vm.SelectedAudioDevice = device;
 
         _mockDeviceOperations
-            .Setup(x => x.ApplyAsync(
-                It.IsAny<DeviceDescription?>(),
+            .Setup(x => x.PreviewAsync(It.IsAny<Guid>(),
+                It.IsAny<DeviceDescription>(),
                 It.IsAny<int>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AudioDeviceOperationResult(false, null, new Exception("Fail")));
@@ -363,9 +362,9 @@ public class WizardAudioConfigViewModelTests
         await vm.ReportSameDeviceSilentCommand.ExecuteAsync(null);
 
         Assert.Equal(AudioSubStep.ProMixRequired, vm.CurrentAudioSubStep);
-        Assert.Contains("一个播放设备", vm.ProMixRequiredMessage);
+        Assert.Matches("一个播放设备|one playback device", vm.ProMixRequiredMessage);
         Assert.False(vm.IsConcurrencyTestSoundPlaying);
-        _mockDeviceOperations.Verify(operation => operation.DeactivateAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _mockDeviceOperations.Verify(operation => operation.CancelPreviewAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [AvaloniaFact]
@@ -402,7 +401,7 @@ public class WizardAudioConfigViewModelTests
 
         Assert.Equal(AudioSubStep.Validation, vm.CurrentAudioSubStep);
         Assert.True(vm.ValidationSuccess);
-        Assert.Contains("能听到声音", vm.ValidationInstruction);
+        Assert.Matches("能听到声音|working output", vm.ValidationInstruction);
         Assert.False(vm.IsConcurrencyTestSoundPlaying);
     }
 
@@ -442,5 +441,50 @@ public class WizardAudioConfigViewModelTests
         // 6. Go Forward (Finish)
         bool result = await vm.TryGoForwardAsync();
         Assert.False(result);
+    }
+
+    [AvaloniaFact]
+    public async Task ClosingWhileDriverIsStartingDoesNotResumeTestSound()
+    {
+        var output = new DeviceDescription { WavePlayerType = WavePlayerType.ASIO, DeviceId = "B" };
+        var started = new TaskCompletionSource<AudioDeviceOperationResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _mockDeviceOperations.Setup(x => x.PreviewAsync(It.IsAny<Guid>(), output, 48000, It.IsAny<CancellationToken>()))
+            .Returns(started.Task);
+        _mockDeviceManager.Setup(x => x.GetCachedAvailableDevicesAsync()).ReturnsAsync([output]);
+        var vm = CreateViewModel();
+        vm.SelectModeCommand.Execute(WizardMode.Hardware);
+        var forward = vm.TryGoForwardAsync();
+        Assert.True(vm.IsValidationRunning);
+        var close = vm.CloseAsync();
+        Assert.False(close.IsCompleted);
+        started.SetResult(new AudioDeviceOperationResult(true, output));
+        await Task.WhenAll(close, forward);
+        _mockTestSoundService.Verify(x => x.Start(), Times.Never);
+        _mockDeviceOperations.Verify(x => x.CancelPreviewAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Once);
+        Assert.False(vm.IsConcurrencyTestSoundPlaying);
+    }
+
+    [AvaloniaFact]
+    public async Task RefreshUpdatesVirtualDriverWarningAndListTogether()
+    {
+        var physical = new DeviceDescription { WavePlayerType = WavePlayerType.WASAPI, DeviceId = "a", FriendlyName = "Speakers" };
+        var cable = physical with { DeviceId = "b", FriendlyName = "VB-CABLE" };
+        _mockDeviceManager.SetupSequence(x => x.GetCachedAvailableDevicesAsync())
+            .ReturnsAsync([physical]).ReturnsAsync([cable, physical]).ReturnsAsync([physical]);
+        var vm = CreateViewModel();
+        vm.SelectModeCommand.Execute(WizardMode.Software);
+        var missing = vm.VirtualDriverWarning;
+        Assert.True(vm.ShowVirtualDriverWarning);
+        await vm.RetryVirtualDriverCheckCommand.ExecuteAsync(null);
+        Assert.True(vm.IsVirtualDriverDetected);
+        Assert.False(vm.ShowVirtualDriverWarning);
+        Assert.NotEmpty(vm.VirtualDriverWarning);
+        Assert.NotEqual(missing, vm.VirtualDriverWarning);
+        Assert.Contains(cable, vm.AvailableAudioDevices);
+        Assert.Equal(physical, vm.SelectedAudioDevice);
+        await vm.RetryVirtualDriverCheckCommand.ExecuteAsync(null);
+        Assert.Equal(missing, vm.VirtualDriverWarning);
+        Assert.DoesNotContain(cable, vm.AvailableAudioDevices);
+        await vm.CloseAsync();
     }
 }

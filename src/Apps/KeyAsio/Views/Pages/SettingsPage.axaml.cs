@@ -15,7 +15,7 @@ public partial class SettingsPage : UserControl
 
     private async void OnBrowseOsuFolderClick(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel viewModel) return;
+        if (DataContext is not SettingsPageViewModel viewModel) return;
 
         var topLevel = TopLevel.GetTopLevel(this);
         if (topLevel == null) return;
@@ -29,7 +29,7 @@ public partial class SettingsPage : UserControl
         if (result.Count > 0)
         {
             var path = result[0].Path.LocalPath;
-            viewModel.AppSettings.Paths.OsuFolderPath = path;
+            viewModel.Paths.OsuFolderPath = path;
         }
     }
 }

@@ -12,6 +12,7 @@ using KeyAsio.Sync.Models;
 using KeyAsio.Sync.Services;
 using KeyAsio.Sync.Sources;
 using KeyAsio.Sync.States;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NAudio.Wave;
@@ -26,6 +27,7 @@ public sealed class StandardHitsoundTests : IAsyncDisposable
     private readonly WaveFormat _format = new(44100, 16, 2);
     private readonly QueueMixingSampleProvider _mixer = new(WaveFormat.CreateIeeeFloatWaveFormat(44100, 2));
     private readonly Mock<ISkinResourceProvider> _skinResources = new();
+    private readonly Mock<ILogger<BeatmapHitsoundLoader>> _loaderLogger = new();
     private readonly SyncSessionContext _context;
     private readonly GameplayAudioService _audio;
     private readonly BeatmapHitsoundLoader _loader;
@@ -49,7 +51,7 @@ public sealed class StandardHitsoundTests : IAsyncDisposable
             engine.Object, _cache, runtime, _skinResources.Object);
         _audio.SetContext(_folder, null);
         _sfx = new SfxPlaybackService(NullLogger<SfxPlaybackService>.Instance, engine.Object, _settings);
-        _loader = new BeatmapHitsoundLoader(NullLogger<BeatmapHitsoundLoader>.Instance, _settings, _audio);
+        _loader = new BeatmapHitsoundLoader(_loaderLogger.Object, _settings, _audio);
         _session = new GameplaySessionManager(NullLogger<GameplaySessionManager>.Instance, _audio, engine.Object,
             _context, _loader, _sfx);
         _sequencer = new StandardHitsoundSequencer(NullLogger<StandardHitsoundSequencer>.Instance, _settings,
@@ -114,6 +116,74 @@ public sealed class StandardHitsoundTests : IAsyncDisposable
         _context.Beatmap = new BeatmapIdentifier(_folder, "missing.osu");
         await _playing.EnterAsync(_context, OsuMemoryStatus.SongSelection);
         Assert.False(_context.IsStarted);
+    }
+
+    [Fact]
+    public async Task StableRoom_FileBecomesAvailableWithoutAPathChange()
+    {
+        _context.OsuStatus = OsuMemoryStatus.Playing;
+        _context.Beatmap = new BeatmapIdentifier(_folder, "late.osu");
+        var loading = _playing.EnterAsync(_context, OsuMemoryStatus.MultiRoom);
+        await WaitForMissingFileAsync();
+        WriteBeatmap("late.osu", "256,192,1000,1,0,0:0:0:0:");
+        await loading;
+
+        Assert.True(_context.IsStarted);
+        Assert.Equal(1000, Assert.Single(_loader.KeyList).Offset);
+    }
+
+    [Fact]
+    public async Task StableRoom_LeaveAndRejoinDuringRetry_CannotReviveThePreviousMap()
+    {
+        _context.OsuStatus = OsuMemoryStatus.Playing;
+        _context.Beatmap = new BeatmapIdentifier(_folder, "late.osu");
+        var loading = _playing.EnterAsync(_context, OsuMemoryStatus.MultiRoom);
+        await WaitForMissingFileAsync();
+        _context.OsuStatus = OsuMemoryStatus.MultiRoom;
+        _playing.Exit(_context, OsuMemoryStatus.MultiRoom);
+        WriteBeatmap("late.osu", "256,192,1000,1,0,0:0:0:0:");
+        _context.Beatmap = WriteBeatmap("current.osu", "256,192,3000,1,0,0:0:0:0:");
+        _context.OsuStatus = OsuMemoryStatus.Playing;
+        await _playing.EnterAsync(_context, OsuMemoryStatus.MultiRoom);
+        await loading;
+
+        Assert.True(_context.IsStarted);
+        Assert.Equal(3000, Assert.Single(_loader.KeyList).Offset);
+    }
+
+    private Task WaitForMissingFileAsync() => WaitUntilAsync(() =>
+        _loaderLogger.Invocations.Any(call => call.Method.Name == nameof(ILogger.Log) &&
+                                              call.Arguments[0] is LogLevel.Warning));
+
+    [Fact]
+    public async Task StableRoom_CountdownResetBeforeFirstActiveTick_RestoresBothQueues()
+    {
+        _context.OsuStatus = OsuMemoryStatus.Playing;
+        _context.BaseMemoryTime = 94009;
+        _context.Beatmap = WriteBeatmap("room.osu", "256,192,1000,1,0,0:0:0:0:",
+            "Sample,2000,0,\"normal-hitclap.wav\",100");
+        await _playing.EnterAsync(_context, OsuMemoryStatus.MultiRoom);
+        Assert.True(_context.IsStarted);
+
+        // The sync loop has already observed the countdown while the queues were loading.
+        // There is no backwards edge left for the first active tick to see.
+        _context.BaseMemoryTime = 0;
+        _playing.OnTick(_context, 0, 0, false);
+        await WaitUntilAsync(() => _loader.KeyList.All(node => _audio.TryGetAudioByNode(node, out _)) &&
+                                   _loader.PlaybackList.All(node => _audio.TryGetAudioByNode(node, out _)));
+
+        _context.BaseMemoryTime = 1000;
+        _sequencer.ProcessInteraction(_buffer, 0, 2);
+        _context.BaseMemoryTime = 2000;
+        _sequencer.ProcessAutoPlay(_buffer, true);
+        Assert.Equal([1000d, 2000d], _buffer.Select(x => x.PlaybackEvent.Offset));
+        foreach (var info in _buffer)
+        {
+            _sfx.DispatchPlayback(info);
+            var samples = new float[8];
+            Assert.True(_mixer.Read(samples, 0, samples.Length) > 0);
+            Assert.Contains(samples, value => value != 0);
+        }
     }
 
     [Fact]
@@ -355,7 +425,7 @@ public sealed class StandardHitsoundTests : IAsyncDisposable
     private static SampleEvent Note(int time, string filename = "normal-hitnormal.wav") =>
         PlaybackEvent.Create(Guid.NewGuid(), time, 1, 0, filename, ResourceOwner.Beatmap, SampleLayer.Primary);
 
-    private BeatmapIdentifier WriteBeatmap(string name, string objects)
+    private BeatmapIdentifier WriteBeatmap(string name, string objects, string events = "")
     {
         File.WriteAllText(Path.Combine(_folder, name), $"""
             osu file format v14
@@ -369,6 +439,9 @@ public sealed class StandardHitsoundTests : IAsyncDisposable
             OverallDifficulty:8
             SliderMultiplier:1.4
             SliderTickRate:1
+
+            [Events]
+            {events}
 
             [TimingPoints]
             0,500,4,1,0,100,1,0

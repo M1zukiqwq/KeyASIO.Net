@@ -16,10 +16,24 @@ public sealed class PluginSettingsAdapter : IPluginSettings, IDisposable
         _settings.Sync.PropertyChanged += OnSyncSettingsChanged;
     }
 
+    // Plugins see the active route during setup. The persisted settings remain unchanged.
+    private bool? _previewMixing;
+
+    public void SetMixingPreview(bool? enabled)
+    {
+        var previous = MusicMixingEnabled;
+        _previewMixing = enabled;
+        if (previous != MusicMixingEnabled) MusicMixingEnabledChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     public bool MusicMixingEnabled
     {
-        get => _settings.Sync.EnableMixSync;
-        set => _settings.Sync.EnableMixSync = value;
+        get => _previewMixing ?? _settings.Sync.EnableMixSync;
+        set
+        {
+            if (_previewMixing is null) _settings.Sync.EnableMixSync = value;
+            else SetMixingPreview(value);
+        }
     }
 
     public string? SkippedUpdateVersion { get; set; }
@@ -32,7 +46,7 @@ public sealed class PluginSettingsAdapter : IPluginSettings, IDisposable
 
     private void OnSyncSettingsChanged(object? sender, PropertyChangedEventArgs eventArgs)
     {
-        if (eventArgs.PropertyName == nameof(AppSettingsSync.EnableMixSync))
+        if (_previewMixing is null && eventArgs.PropertyName == nameof(AppSettingsSync.EnableMixSync))
         {
             MusicMixingEnabledChanged?.Invoke(this, EventArgs.Empty);
         }

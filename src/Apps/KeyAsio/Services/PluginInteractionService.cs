@@ -10,6 +10,7 @@ public sealed class PluginInteractionService : IPluginInteractionService
 {
     private readonly ISukiDialogManager _dialogs;
     private readonly ISukiToastManager _toasts;
+    private ISukiDialog? _owned;
 
     public PluginInteractionService(ISukiDialogManager dialogs, ISukiToastManager toasts)
     {
@@ -24,16 +25,22 @@ public sealed class PluginInteractionService : IPluginInteractionService
     }
 
     public void ShowDialog(object content) => Dispatcher.UIThread.Post(() =>
-        _dialogs.CreateDialog().WithContent(content).TryShow());
+        Show(_dialogs.CreateDialog().WithContent(content)));
 
-    public void DismissDialog() => Dispatcher.UIThread.Post(_dialogs.DismissDialog);
+    public void DismissDialog() => Dispatcher.UIThread.Post(() =>
+    {
+        if (_owned != null) _dialogs.TryDismissDialog(_owned);
+    });
+
+    private void Show(SukiDialogBuilder builder)
+    {
+        if (builder.OnDismissed(d => { if (_owned == d) _owned = null; }).TryShow())
+            _owned = builder.Dialog;
+    }
 
     public void ShowMessage(string title, string content) => Dispatcher.UIThread.Post(() =>
-        _dialogs.CreateDialog()
-            .WithTitle(title)
-            .WithContent(content)
-            .WithActionButton("OK", _ => { }, true)
-            .TryShow());
+        Show(_dialogs.CreateDialog().WithTitle(title).WithContent(content)
+            .WithActionButton(Lang.SR.Common_OK, _ => { }, true)));
 
     public void ShowNotification(
         string title,

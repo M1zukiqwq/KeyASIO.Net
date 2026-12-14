@@ -253,6 +253,20 @@ public class AudioEngine : IPlaybackEngine, INotifyPropertyChanged
         return actualDescription;
     }
 
+    public Task ShowAsioControlPanelAsync()
+    {
+        if (!OperatingSystem.IsWindows() || CurrentDevice is not AsioOut device) return Task.CompletedTask;
+        void Show()
+        {
+            if (ReferenceEquals(CurrentDevice, device)) device.ShowControlPanel();
+        }
+
+        // A background device transition creates the driver on the engine's STA.
+        if (_context is SingleSynchronizationContext owner) return owner.InvokeAsync(Show);
+        Show();
+        return Task.CompletedTask;
+    }
+
     public void StopDevice()
     {
         lock (_deviceLock)

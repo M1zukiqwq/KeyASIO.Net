@@ -8,7 +8,7 @@ using KeyAsio.Configuration;
 using KeyAsio.Configuration.Models;
 using KeyAsio.Application.Models;
 using Microsoft.Extensions.Logging;
-using Milki.Extensions.Configuration;
+using KeyAsio.Application.Localization;
 using SukiUI.Toasts;
 
 namespace KeyAsio.Services;
@@ -21,20 +21,31 @@ public class SettingsManager : IDisposable
     private readonly ISukiToastManager _toastManager;
 
     private readonly List<INotifyPropertyChanged> _observedSettings = new();
-    private CancellationTokenSource? _saveDebounceCts;
+    private readonly IAppSettingsPersistence _persistence;
+    private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private bool _dirty;
+    private long _revision;
+    private Task<bool>? _pending;
+    private long _pendingRevision;
+    private bool _normalizing;
+    private int _batchDepth;
     private bool _disposed;
 
     public SettingsManager(
         ILogger<SettingsManager> logger,
         AppSettings appSettings,
         IPlaybackEngine playbackEngine,
-        ISukiToastManager toastManager)
+        ISukiToastManager toastManager,
+        IAppSettingsPersistence persistence)
     {
         _logger = logger;
         _appSettings = appSettings;
         _playbackEngine = playbackEngine;
         _toastManager = toastManager;
 
+        _persistence = persistence;
+        _saveTimer.Tick += OnSaveTimer;
+        ApplyVolumes();
         ApplyTheme();
         SubscribeToSettingsChanges();
     }
@@ -80,112 +91,128 @@ public class SettingsManager : IDisposable
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (sender is AppSettingsAudio)
+        if (_disposed) return;
+        if (!Dispatcher.UIThread.CheckAccess())
         {
-            if (e.PropertyName == nameof(AppSettingsAudio.MasterVolume))
-            {
-                _playbackEngine.MainVolume = _appSettings.Audio.MasterVolume / 100f;
-                DebounceSave();
-            }
-            else if (e.PropertyName == nameof(AppSettingsAudio.MusicVolume))
-            {
-                _playbackEngine.MusicVolume = _appSettings.Audio.MusicVolume / 100f;
-                DebounceSave();
-            }
-            else if (e.PropertyName == nameof(AppSettingsAudio.EffectVolume))
-            {
-                _playbackEngine.EffectVolume = _appSettings.Audio.EffectVolume / 100f;
-                DebounceSave();
-            }
-            else if (e.PropertyName == nameof(AppSettingsAudio.EnableExtendedVolume))
-            {
-                SaveImmediate();
-            }
+            Dispatcher.UIThread.Post(() => OnSettingsChanged(sender, e));
+            return;
         }
-        else if (sender is AppSettingsSyncPlayback)
+
+        if (sender is AppSettingsAudio && e.PropertyName is nameof(AppSettingsAudio.PlaybackDevice)
+            or nameof(AppSettingsAudio.SampleRate)) return; // device transaction owns these fields
+        if (_normalizing) return;
+
+        if (sender is AppSettingsAudio) ApplyVolumes();
+        if (sender is AppSettingsSyncPlayback && e.PropertyName == nameof(AppSettingsSyncPlayback.LimiterType))
+            _playbackEngine.LimiterType = _appSettings.Sync.Playback.LimiterType;
+        if (sender is AppSettingsGeneral && e.PropertyName == nameof(AppSettingsGeneral.Theme)) ApplyTheme();
+
+        if (_batchDepth != 0) return;
+        _dirty = true;
+        _revision++;
+        if (sender is AppSettingsAudio or AppSettingsSyncPlayback &&
+            e.PropertyName != nameof(AppSettingsAudio.EnableExtendedVolume))
         {
-            if (e.PropertyName == nameof(AppSettingsSyncPlayback.BalanceFactor) ||
-                e.PropertyName == nameof(AppSettingsSyncPlayback.BalanceMode))
-            {
-                DebounceSave();
-            }
-            else if (e.PropertyName == nameof(AppSettingsSyncPlayback.LimiterType))
-            {
-                _playbackEngine.LimiterType = _appSettings.Sync.Playback.LimiterType;
-                DebounceSave();
-            }
-            else
-            {
-                SaveImmediate();
-            }
+            _saveTimer.Stop();
+            _saveTimer.Start();
         }
-        else if (sender is AppSettingsGeneral && e.PropertyName == nameof(AppSettingsGeneral.Theme))
-        {
-            ApplyTheme();
-            SaveImmediate();
-        }
-        else
-        {
-            SaveImmediate();
-        }
+        else _ = FlushAsync();
     }
 
-    private void SaveImmediate()
+    private void ApplyVolumes()
+    {
+        _normalizing = true;
+        try
+        {
+            var audio = _appSettings.Audio;
+            int max = audio.EnableExtendedVolume ? 150 : 100;
+            audio.MasterVolume = Math.Clamp(audio.MasterVolume, 0, max);
+            audio.MusicVolume = Math.Clamp(audio.MusicVolume, 0, max);
+            audio.EffectVolume = Math.Clamp(audio.EffectVolume, 0, max);
+            _playbackEngine.MainVolume = audio.MasterVolume / 100f;
+            _playbackEngine.MusicVolume = audio.MusicVolume / 100f;
+            _playbackEngine.EffectVolume = audio.EffectVolume / 100f;
+        }
+        finally { _normalizing = false; }
+    }
+
+    /// <summary>Keep existing settings objects alive for runtime subscribers. Never save intermediate fields.</summary>
+    public void Commit(Action apply, Action undo)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        _batchDepth++;
+        try
+        {
+            apply();
+            _persistence.Save();
+            _revision++;
+            _dirty = false;
+            _saveTimer.Stop();
+        }
+        catch
+        {
+            undo();
+            throw;
+        }
+        finally { _batchDepth--; }
+    }
+
+    private void OnSaveTimer(object? sender, EventArgs e) => _ = FlushAsync();
+
+    public async Task<bool> FlushBeforeExitAsync()
+    {
+        // Another control can lose focus and publish a final edit during the previous write.
+        while (_dirty)
+        {
+            if (!await FlushAsync()) return false;
+        }
+        return true;
+    }
+
+    public Task<bool> FlushAsync()
+    {
+        _saveTimer.Stop();
+        if (!_dirty) return Task.FromResult(true);
+        if (_pendingRevision == _revision && _pending is { IsCompleted: false }) return _pending;
+        _pendingRevision = _revision;
+        return _pending = SaveAsync(_revision);
+    }
+
+    private async Task<bool> SaveAsync(long revision)
     {
         try
         {
-            _appSettings.Save();
+            await _persistence.SaveAsync();
+            if (_revision == revision) _dirty = false;
+            return true;
         }
         catch (Exception ex)
         {
-            HandleSaveException(ex);
+            _logger.LogError(ex, "Failed to save settings");
+            if (!_disposed && _revision == revision)
+                _toastManager.CreateToast().OfType(NotificationType.Error)
+                    .WithTitle(UiText.Get("SaveFailed")).WithContent(ex.Message)
+                    .WithActionButton(UiText.Get("Retry"), _ => FlushAsync(), true).Queue();
+            return false;
         }
     }
 
-    private void HandleSaveException(Exception ex)
+    public void DiscardPendingSave()
     {
-        _logger?.LogError(ex, "Failed to save settings");
-        Dispatcher.UIThread.Post(() =>
-        {
-            _toastManager.CreateToast()
-                .OfType(NotificationType.Error)
-                .WithTitle("Settings Save Failed")
-                .WithContent($"Could not save configuration: {ex.Message}")
-                .Queue();
-        });
-    }
-
-    private void DebounceSave()
-    {
-        var previousCts = _saveDebounceCts;
-        _saveDebounceCts = new CancellationTokenSource();
-        if (previousCts != null)
-        {
-            previousCts.Cancel();
-            previousCts.Dispose();
-        }
-
-        var token = _saveDebounceCts.Token;
-
-        _ = Task.Delay(500, token).ContinueWith(t =>
-        {
-            if (t.IsCanceled) return;
-            Dispatcher.UIThread.Post(SaveImmediate);
-        }, TaskScheduler.Default);
+        _revision++;
+        _saveTimer.Stop();
+        _dirty = false;
     }
 
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
-
-        foreach (var obj in _observedSettings)
-        {
-            obj.PropertyChanged -= OnSettingsChanged;
-        }
-
+        foreach (var obj in _observedSettings) obj.PropertyChanged -= OnSettingsChanged;
         _observedSettings.Clear();
-        _saveDebounceCts?.Dispose();
-        GC.SuppressFinalize(this);
+        _saveTimer.Tick -= OnSaveTimer;
+        if (!_dirty) return;
+        try { _persistence.Save(); }
+        catch (Exception ex) { _logger.LogError(ex, "Failed to flush settings at shutdown"); }
     }
 }

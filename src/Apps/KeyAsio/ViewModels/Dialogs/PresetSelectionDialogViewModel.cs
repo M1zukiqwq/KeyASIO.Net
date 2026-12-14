@@ -1,65 +1,55 @@
 ﻿using Avalonia.Controls.Notifications;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using KeyAsio.Application.Services;
 using KeyAsio.Lang;
 using KeyAsio.Services;
-using SukiUI.Dialogs;
 using SukiUI.Toasts;
 
 namespace KeyAsio.ViewModels.Dialogs;
 
-public partial class PresetSelectionDialogViewModel : ObservableObject
+public sealed partial class PresetSelectionDialogViewModel(PresetManager presets, SettingsManager changes,
+    ClientDialogs dialogs, ISukiToastManager toasts) : ObservableObject
 {
-    private readonly PresetManager _presetManager;
-    private readonly ISukiDialogManager _dialogManager;
-    private readonly ISukiToastManager _toastManager;
-    private readonly AudioSettingsViewModel _audioSettingsViewModel;
     public bool DismissOnSelect { get; set; } = true;
     public bool ShowCloseButton { get; set; } = true;
-    public event Action? OnPresetApplied;
+    public Action? RequestClose { get; set; }
+    public PresetMode? DraftMode { get; private set; }
+    public IReadOnlyList<PresetModel> Presets => PresetModel.All;
 
     [ObservableProperty]
-    private PresetMode? _currentPresetMode;
-
-    public PresetSelectionDialogViewModel(PresetManager presetManager, ISukiDialogManager dialogManager,
-        ISukiToastManager toastManager, AudioSettingsViewModel audioSettingsViewModel)
-    {
-        _presetManager = presetManager;
-        _dialogManager = dialogManager;
-        _toastManager = toastManager;
-        _audioSettingsViewModel = audioSettingsViewModel;
-
-        CurrentPresetMode = _presetManager.GetCurrentPresetMode();
-    }
-
-    public List<PresetModel> Presets => _presetManager.AvailablePresets;
+    public partial PresetMode? CurrentPresetMode { get; set; } = presets.GetCurrentPresetMode();
 
     [RelayCommand]
-    public async Task SelectPreset(PresetModel preset)
+    public void SelectPreset(PresetModel preset)
     {
-        await _presetManager.ApplyPreset(preset.Mode, _audioSettingsViewModel);
+        if (!DismissOnSelect)
+        {
+            DraftMode = CurrentPresetMode = preset.Mode;
+            return;
+        }
+
+        var previous = presets.Current;
+        try
+        {
+            changes.Commit(() => presets.Apply(PresetManager.For(preset.Mode)), () => presets.Apply(previous));
+        }
+        catch (Exception error)
+        {
+            dialogs.ReportError(error);
+            return;
+        }
 
         CurrentPresetMode = preset.Mode;
-
-        _toastManager.CreateSimpleInfoToast()
+        toasts.CreateSimpleInfoToast()
             .OfType(NotificationType.Success)
             .WithTitle(SR.Preset_AppliedTitle)
             .WithContent(string.Format(SR.Preset_AppliedContent, SR.ResourceManager.GetString(preset.Title)))
             .Dismiss().ByClicking()
             .Queue();
-        if (DismissOnSelect)
-        {
-            _dialogManager.DismissDialog();
-        }
-        else
-        {
-            OnPresetApplied?.Invoke();
-        }
+        Close();
     }
 
     [RelayCommand]
-    public void Close()
-    {
-        _dialogManager.DismissDialog();
-    }
+    public void Close() => RequestClose?.Invoke();
 }

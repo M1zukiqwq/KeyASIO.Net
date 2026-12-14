@@ -32,19 +32,7 @@ public class IpcService : BackgroundService
 
                 if (message == "SHOW_WINDOW")
                 {
-                    Dispatcher.UIThread.Post(() =>
-                    {
-                        var mainWindow = AppExtensions.CurrentDesktop?.MainWindow;
-                        if (mainWindow != null)
-                        {
-                            mainWindow.Show();
-                            mainWindow.Activate();
-                            if (mainWindow.WindowState == WindowState.Minimized)
-                            {
-                                mainWindow.WindowState = WindowState.Normal;
-                            }
-                        }
-                    });
+                    Dispatcher.UIThread.Post(WindowActivation.Show);
                 }
             }
             catch (OperationCanceledException)
@@ -57,5 +45,16 @@ public class IpcService : BackgroundService
                 await Task.Delay(1000, token);
             }
         }
+    }
+}
+internal static class WindowActivation
+{
+    public static void Show()
+    {
+        if (AppExtensions.CurrentDesktop?.MainWindow is not { } window) return;
+        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+        window.Show();
+        window.Activate();
+        window.Focus();
     }
 }

@@ -6,12 +6,8 @@ using KeyAsio.UnitTests;
 
 namespace KeyAsio.UnitTests;
 
-public class TestApp : Avalonia.Application
-{
-}
-
 public class TestAppBuilder
 {
-    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<TestApp>()
+    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<KeyAsio.App>()
         .UseHeadless(new AvaloniaHeadlessPlatformOptions());
 }

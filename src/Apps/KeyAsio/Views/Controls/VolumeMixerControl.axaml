@@ -11,7 +11,7 @@
   xmlns:vm="using:KeyAsio.ViewModels"
   d:DesignHeight="300"
   d:DesignWidth="250"
-  x:DataType="vm:MainWindowViewModel"
+  x:DataType="vm:MixerViewModel"
   mc:Ignorable="d">
 
   <UserControl.Resources>
@@ -61,15 +61,15 @@
             Grid.Row="1"
             Grid.Column="0"
             Margin="0,5"
-            Maximum="{Binding AppSettings.Audio.EnableExtendedVolume, Converter={StaticResource ExtendedVolumeConverter}}"
+            Maximum="{Binding Audio.EnableExtendedVolume, Converter={StaticResource ExtendedVolumeConverter}}"
             Orientation="Vertical"
             PointerWheelChanged="Slider_PointerWheelChanged"
-            Value="{Binding AppSettings.Audio.MasterVolume}" />
+            Value="{Binding Audio.MasterVolume}" />
           <TextBlock
             Grid.Row="2"
             Grid.Column="0"
             HorizontalAlignment="Center"
-            Text="{Binding AppSettings.Audio.MasterVolume, StringFormat='{}{0}%'}"
+            Text="{Binding Audio.MasterVolume, StringFormat='{}{0}%'}"
             TextAlignment="Center" />
 
           <!--  MUSIC  -->
@@ -85,15 +85,15 @@
             Grid.Row="1"
             Grid.Column="1"
             Margin="0,5"
-            Maximum="{Binding AppSettings.Audio.EnableExtendedVolume, Converter={StaticResource ExtendedVolumeConverter}}"
+            Maximum="{Binding Audio.EnableExtendedVolume, Converter={StaticResource ExtendedVolumeConverter}}"
             Orientation="Vertical"
             PointerWheelChanged="Slider_PointerWheelChanged"
-            Value="{Binding AppSettings.Audio.MusicVolume}" />
+            Value="{Binding Audio.MusicVolume}" />
           <TextBlock
             Grid.Row="2"
             Grid.Column="1"
             HorizontalAlignment="Center"
-            Text="{Binding AppSettings.Audio.MusicVolume, StringFormat='{}{0}%'}"
+            Text="{Binding Audio.MusicVolume, StringFormat='{}{0}%'}"
             TextAlignment="Center" />
 
           <!--  EFFECT  -->
@@ -109,15 +109,15 @@
             Grid.Row="1"
             Grid.Column="2"
             Margin="0,5"
-            Maximum="{Binding AppSettings.Audio.EnableExtendedVolume, Converter={StaticResource ExtendedVolumeConverter}}"
+            Maximum="{Binding Audio.EnableExtendedVolume, Converter={StaticResource ExtendedVolumeConverter}}"
             Orientation="Vertical"
             PointerWheelChanged="Slider_PointerWheelChanged"
-            Value="{Binding AppSettings.Audio.EffectVolume}" />
+            Value="{Binding Audio.EffectVolume}" />
           <TextBlock
             Grid.Row="2"
             Grid.Column="2"
             HorizontalAlignment="Center"
-            Text="{Binding AppSettings.Audio.EffectVolume, StringFormat='{}{0}%'}"
+            Text="{Binding Audio.EffectVolume, StringFormat='{}{0}%'}"
             TextAlignment="Center" />
 
         </Grid>

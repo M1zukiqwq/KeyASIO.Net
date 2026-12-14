@@ -27,9 +27,12 @@ public sealed class LazerMemoryScan : IDisposable
     private string? _lastExeDir;
     private string? _lastDataDir;
     private Guid _lastSkinId;
+    private int _accessDeniedPid;
+    private long _nextAccessDeniedLog;
 
     public bool IsRunning => _cts != null && !_cts.IsCancellationRequested;
     public bool IsConnected { get; private set; }
+    public int AccessDeniedPid => Volatile.Read(ref _accessDeniedPid);
     public string? ExecutableDirectory { get; private set; }
     public string? DataDirectory { get; private set; }
     public Guid CurrentSkinId { get; private set; }
@@ -86,6 +89,7 @@ public sealed class LazerMemoryScan : IDisposable
         _cts.Dispose();
         _cts = null;
         _workerTask = null;
+        Volatile.Write(ref _accessDeniedPid, 0);
         CleanupConnection();
     }
 
@@ -122,7 +126,7 @@ public sealed class LazerMemoryScan : IDisposable
 
             if (now >= nextGeneralScan)
             {
-                if (_process.HasExited || !reader.ReadGeneralTick(token))
+                if (HasProcessExited(_process) || !reader.ReadGeneralTick(token))
                 {
                     _logger.LogInformation("Lost osu!lazer OsuGameDesktop anchor; reconnecting.");
                     CleanupConnection();
@@ -181,9 +185,17 @@ public sealed class LazerMemoryScan : IDisposable
 
         CleanupConnection();
 
-        var proc = OsuProcessFilter.FindRunningLazerProcess(out var exeDir);
+        var proc = OsuProcessFilter.FindRunningLazerProcess(out var exeDir, out var candidateId, out var accessDenied);
         if (proc == null)
+        {
+            Volatile.Write(ref _accessDeniedPid, accessDenied ? candidateId : 0);
+            if (accessDenied && candidateId != 0)
+            {
+                ReportAccessDenied(candidateId, null);
+            }
+
             return false;
+        }
 
         try
         {
@@ -220,14 +232,23 @@ public sealed class LazerMemoryScan : IDisposable
                 return false;
             }
 
-            proc.EnableRaisingEvents = true;
-            proc.Exited += OnProcessExited;
+            try
+            {
+                proc.EnableRaisingEvents = true;
+                proc.Exited += OnProcessExited;
+            }
+            catch (System.ComponentModel.Win32Exception ex)
+            {
+                proc.Exited -= OnProcessExited;
+                _logger.LogDebug(ex, "Could not subscribe to osu!lazer exit event; relying on read ticks.");
+            }
             _processExited = false;
 
             _process = proc;
             _reader = reader;
             ExecutableDirectory = exeDir;
             DataDirectory = reader.State.LazerDataDir;
+            Volatile.Write(ref _accessDeniedPid, 0);
 
             _logger.LogInformation(
                 "Attached to osu!lazer non-invasively (PID={Pid}, bootstrap={ElapsedMs:F1}ms, screens={Screens}, mods={Mods}, dataDir={DataDir}).",
@@ -246,9 +267,39 @@ public sealed class LazerMemoryScan : IDisposable
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "osu!lazer metadata bootstrap not ready yet (PID={Pid}); will retry.", proc.Id);
+            if (ProcessIntegrityDiagnostics.IsAccessDeniedException(ex))
+            {
+                Volatile.Write(ref _accessDeniedPid, proc.Id);
+                ReportAccessDenied(proc.Id, ex);
+            }
+            else
+            {
+                Volatile.Write(ref _accessDeniedPid, 0);
+                _logger.LogDebug(ex, "osu!lazer metadata bootstrap not ready yet (PID={Pid}); will retry.", proc.Id);
+            }
+
             proc.Dispose();
             return false;
+        }
+    }
+
+    private void ReportAccessDenied(int pid, Exception? ex)
+    {
+        var now = Environment.TickCount64;
+        if (now < _nextAccessDeniedLog) return;
+        _nextAccessDeniedLog = now + 15000;
+        if (ex != null)
+        {
+            _logger.LogWarning(
+                ex,
+                "Access denied while attaching to osu!lazer PID {Pid}. KeyASIO may be running at Low integrity or osu! may be running as Administrator.",
+                pid);
+        }
+        else
+        {
+            _logger.LogWarning(
+                "Access denied while inspecting osu!lazer PID {Pid}. KeyASIO may be running at Low integrity or osu! may be running as Administrator.",
+                pid);
         }
     }
 
@@ -318,6 +369,22 @@ public sealed class LazerMemoryScan : IDisposable
         }
     }
 
+    private static bool HasProcessExited(Process process)
+    {
+        try
+        {
+            return process.HasExited;
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return false;
+        }
+        catch (InvalidOperationException)
+        {
+            return true;
+        }
+    }
+
     private static void WaitInterruptible(int milliseconds, CancellationToken token)
     {
         try
@@ -332,6 +399,7 @@ public sealed class LazerMemoryScan : IDisposable
     public void Dispose()
     {
         _cts?.Cancel();
+        Volatile.Write(ref _accessDeniedPid, 0);
         CleanupConnection();
         _cts?.Dispose();
         _cts = null;

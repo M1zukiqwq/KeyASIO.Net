@@ -12,7 +12,15 @@ public sealed class AudioDeviceManager : IAudioDeviceManager
     private readonly MmNotificationClient _mmNotificationClient;
 
     private bool _disposed;
-    private Lazy<Task<IReadOnlyList<DeviceDescription>>> _cachedDevices;
+    private volatile Lazy<Task<IReadOnlyList<DeviceDescription>>> _cachedDevices;
+    public event Action? AvailableDevicesChanged;
+
+    private void InvalidateEndpoints()
+    {
+        if (_disposed) return;
+        ClearCache();
+        AvailableDevicesChanged?.Invoke();
+    }
 
     public AudioDeviceManager(ILogger<AudioDeviceManager> logger)
     {
@@ -113,9 +121,9 @@ public sealed class AudioDeviceManager : IAudioDeviceManager
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error while creating WASAPI device {DeviceId}. Fallbacking to default device.",
+            _logger.LogError(ex, "Cannot open the selected WASAPI device {DeviceId}.",
                 description.DeviceId);
-            return CreateDefaultWasapi(description);
+            throw;
         }
     }
 
@@ -289,10 +297,10 @@ public sealed class AudioDeviceManager : IAudioDeviceManager
 
     private class MmNotificationClient(AudioDeviceManager audioDeviceManager) : IMMNotificationClient
     {
-        public void OnDeviceStateChanged(string deviceId, DeviceState newState) => audioDeviceManager.ClearCache();
-        public void OnDeviceAdded(string pwstrDeviceId) => audioDeviceManager.ClearCache();
-        public void OnDeviceRemoved(string deviceId) => audioDeviceManager.ClearCache();
-        public void OnDefaultDeviceChanged(DataFlow flow, Role role, string defaultDeviceId) => audioDeviceManager.ClearCache();
+        public void OnDeviceStateChanged(string deviceId, DeviceState newState) => audioDeviceManager.InvalidateEndpoints();
+        public void OnDeviceAdded(string pwstrDeviceId) => audioDeviceManager.InvalidateEndpoints();
+        public void OnDeviceRemoved(string deviceId) => audioDeviceManager.InvalidateEndpoints();
+        public void OnDefaultDeviceChanged(DataFlow flow, Role role, string defaultDeviceId) => audioDeviceManager.InvalidateEndpoints();
         public void OnPropertyValueChanged(string pwstrDeviceId, PropertyKey key) { }
     }
 }

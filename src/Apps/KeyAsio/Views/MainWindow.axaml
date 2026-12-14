@@ -22,42 +22,14 @@
   BackgroundStyle="Flat"
   BackgroundTransitionsEnabled="False"
   Icon="/Assets/KeyAsio.ico"
-  Loaded="Control_OnLoaded"
   TitleBarAnimationEnabled="False"
   WindowStartupLocation="CenterScreen"
   mc:Ignorable="d">
 
   <suki:SukiWindow.Resources>
 
-    <TrayIcons x:Key="TrayIcons">
-      <TrayIcon
-        Command="{Binding ShowMainWindowCommand}"
-        Icon="/Assets/KeyAsio.ico"
-        ToolTipText="{I18N {x:Static lang:SRKeys.App_Title}}">
-        <TrayIcon.Menu>
-          <NativeMenu>
-            <NativeMenuItem Command="{Binding ShowMainWindowCommand}" Header="{I18N {x:Static lang:SRKeys.TrayIcon_OpenDashboard}}" />
-            <NativeMenuItem
-              Command="{Binding AudioSettings.OpenAsioPanelCommand}"
-              Header="{I18N {x:Static lang:SRKeys.TrayIcon_OpenAsioPanel}}"
-              IsVisible="{Binding AudioSettings.IsAsio}" />
-            <NativeMenuItemSeparator />
-            <NativeMenuItem Command="{Binding ExitApplicationCommand}" Header="{I18N {x:Static lang:SRKeys.TrayIcon_Exit}}" />
-          </NativeMenu>
-        </TrayIcon.Menu>
-      </TrayIcon>
-    </TrayIcons>
-
     <converters:ExtendedVolumeConverter x:Key="ExtendedVolumeConverter" />
   </suki:SukiWindow.Resources>
-
-  <Design.DataContext>
-    <!--
-      This only sets the DataContext for the previewer in an IDE,
-      to set the actual DataContext for runtime, set the DataContext property in code (look at App.axaml.cs)
-    -->
-    <vm:MainWindowViewModel />
-  </Design.DataContext>
 
   <suki:SukiWindow.LogoContent>
     <Svg Path="avares://KeyAsio/Assets/keyasio_16.svg" />
@@ -66,6 +38,11 @@
   <suki:SukiWindow.RightWindowTitleBarControls>
     <StackPanel Orientation="Horizontal" Spacing="10">
       <ContentControl Content="{Binding PluginUI}" />
+      <Button
+        Classes="Flat"
+        Padding="10,4"
+        Command="{Binding ExitApplicationCommand}"
+        Content="{I18N {x:Static lang:SRKeys.TrayIcon_Exit}}" />
     </StackPanel>
   </suki:SukiWindow.RightWindowTitleBarControls>
 
@@ -78,7 +55,7 @@
     IsSearchEnabled="False"
     IsSelectedItemContentMovable="False"
     IsToggleButtonVisible="True"
-    SelectedItem="{Binding SelectedMenuItem}">
+    x:Name="NavigationMenu">
     <suki:SukiSideMenu.Items>
 
       <!--  PAGE 1: DASHBOARD  -->
@@ -87,7 +64,7 @@
           <materialIcons:MaterialIcon Kind="ViewDashboard" />
         </suki:SukiSideMenuItem.Icon>
         <suki:SukiSideMenuItem.PageContent>
-          <pages:DashboardPage />
+          <pages:DashboardPage DataContext="{Binding Dashboard}" />
         </suki:SukiSideMenuItem.PageContent>
       </suki:SukiSideMenuItem>
 
@@ -97,7 +74,7 @@
           <materialIcons:MaterialIcon Kind="Link" />
         </suki:SukiSideMenuItem.Icon>
         <suki:SukiSideMenuItem.PageContent>
-          <pages:SyncModePage />
+          <pages:SyncModePage DataContext="{Binding SyncMode}" />
         </suki:SukiSideMenuItem.PageContent>
       </suki:SukiSideMenuItem>
 
@@ -110,7 +87,7 @@
           <materialIcons:MaterialIcon Kind="Speaker" />
         </suki:SukiSideMenuItem.Icon>
         <suki:SukiSideMenuItem.PageContent>
-          <pages:AudioEnginePage />
+          <pages:AudioEnginePage DataContext="{Binding Audio}" />
         </suki:SukiSideMenuItem.PageContent>
       </suki:SukiSideMenuItem>
 
@@ -123,7 +100,7 @@
           <materialIcons:MaterialIcon Kind="Cog" />
         </suki:SukiSideMenuItem.Icon>
         <suki:SukiSideMenuItem.PageContent>
-          <pages:SettingsPage />
+          <pages:SettingsPage DataContext="{Binding Preferences}" />
         </suki:SukiSideMenuItem.PageContent>
       </suki:SukiSideMenuItem>
 
@@ -135,7 +112,7 @@
           <materialIcons:MaterialIcon Kind="Information" />
         </suki:SukiSideMenuItem.Icon>
         <suki:SukiSideMenuItem.PageContent>
-          <pages:AboutPage />
+          <pages:AboutPage DataContext="{Binding About}" />
         </suki:SukiSideMenuItem.PageContent>
       </suki:SukiSideMenuItem>
 
@@ -177,16 +154,16 @@
           <Slider
             Grid.Column="1"
             VerticalAlignment="Center"
-            Maximum="{Binding AppSettings.Audio.EnableExtendedVolume, Converter={StaticResource ExtendedVolumeConverter}}"
+            Maximum="{Binding Mixer.Audio.EnableExtendedVolume, Converter={StaticResource ExtendedVolumeConverter}}"
             PointerWheelChanged="Slider_PointerWheelChanged"
-            Value="{Binding AppSettings.Audio.MasterVolume}" />
+            Value="{Binding Mixer.Audio.MasterVolume}" />
           <TextBlock
             Grid.Column="2"
             Width="35"
             Margin="2,0,0,0"
             VerticalAlignment="Center"
             FontSize="12"
-            Text="{Binding AppSettings.Audio.MasterVolume, StringFormat='{}{0}%'}"
+            Text="{Binding Mixer.Audio.MasterVolume, StringFormat='{}{0}%'}"
             TextAlignment="Right" />
 
           <!--  MIXER BUTTON  -->
@@ -203,7 +180,7 @@
               Kind="Tune" />
             <Button.Flyout>
               <Flyout Placement="Top">
-                <controls:VolumeMixerControl />
+                <controls:VolumeMixerControl DataContext="{Binding Mixer}" />
               </Flyout>
             </Button.Flyout>
           </Button>

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using KeyAsio.Lang;
 using KeyAsio.Plugins.Contracts;
@@ -68,6 +69,13 @@ public partial class PluginManagerViewModel : ObservableObject, IDisposable
 
     private void RefreshMixMode()
     {
+        if (_disposed) return;
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(RefreshMixMode);
+            return;
+        }
+
         IMusicManagerPlugin? selected = _musicManagerPlugins
             .Where(x => x.CanEnableOption)
             .OrderByDescending(x => x.OptionPriority)

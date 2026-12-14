@@ -16,7 +16,7 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid>
+  <Grid IsEnabled="{Binding !IsValidationRunning}">
     <Grid
       VerticalAlignment="Center"
       IsVisible="{Binding IsSelectionMode}"
@@ -26,7 +26,7 @@
         Grid.Row="0"
         HorizontalAlignment="Center"
         Classes="h3"
-        Text="音频配置：选择模式" />
+        Text="{I18N ChooseMode}" />
       <Grid
         Grid.Row="1"
         ColumnDefinitions="*,*"
@@ -53,7 +53,7 @@
                 <TextBlock
                   FontSize="18"
                   FontWeight="Bold"
-                  Text="ProMix 模式"
+                  Text="{I18N ProMixMode}"
                   TextAlignment="Center"
                   TextWrapping="Wrap" />
               </StackPanel>
@@ -62,14 +62,14 @@
                 <TextBlock
                   IsVisible="{Binding IsProMixAvailable}"
                   Opacity="0.7"
-                  Text="普通耳机/音响用户，一键完成配置。推荐使用。"
+                  Text="{I18N ProMixHint}"
                   TextAlignment="Center"
                   TextWrapping="Wrap" />
                 <TextBlock
                   FontWeight="DemiBold"
                   Foreground="{DynamicResource SukiDangerColor}"
                   IsVisible="{Binding !IsProMixAvailable}"
-                  Text="未检测到 ProMix 插件，软件混音模式当前不可用。"
+                  Text="{I18N MissingProMix}"
                   TextAlignment="Center"
                   TextWrapping="Wrap" />
                 <Border
@@ -81,7 +81,7 @@
                   <TextBlock
                     FontSize="12"
                     Foreground="White"
-                    Text="含 ProMix 试用" />
+                    Text="{I18N ProMixTrial}" />
                 </Border>
                 <Border
                   Padding="10,5"
@@ -98,7 +98,7 @@
                     <TextBlock
                       FontSize="12"
                       Foreground="White"
-                      Text="插件缺失" />
+                      Text="{I18N PluginMissing}" />
                   </StackPanel>
                 </Border>
               </StackPanel>
@@ -124,7 +124,7 @@
                 <TextBlock
                   FontSize="18"
                   FontWeight="Bold"
-                  Text="手动模式"
+                  Text="{I18N ManualMode}"
                   TextAlignment="Center"
                   TextWrapping="Wrap" />
               </StackPanel>
@@ -132,7 +132,7 @@
               <TextBlock
                 Height="100"
                 Opacity="0.7"
-                Text="我有独立声卡或调音台，可让 osu! 与 KeyASIO 分别输出。需要少量手动配置。"
+                Text="{I18N ManualHint}"
                 TextAlignment="Center"
                 TextWrapping="Wrap" />
             </StackPanel>
@@ -151,7 +151,7 @@
         <TextBlock
           HorizontalAlignment="Center"
           Classes="h3"
-          Text="手动模式：选择设备" />
+          Text="{I18N ManualDevice}" />
 
         <Border
           Padding="12"
@@ -168,12 +168,12 @@
               <TextBlock
                 FontWeight="DemiBold"
                 Foreground="White"
-                Text="请先让 osu! 播放音乐" />
+                Text="{I18N PlayFirst}" />
               <TextBlock
                 FontSize="12"
                 Foreground="White"
                 Opacity="0.85"
-                Text="进入选图页或首页保持音乐播放，然后在下方选择要独占的设备。"
+                Text="{I18N PlayFirstHint}"
                 TextWrapping="Wrap" />
             </StackPanel>
           </Grid>
@@ -203,11 +203,11 @@
                 Grid.Column="1"
                 VerticalAlignment="Center"
                 Spacing="2">
-                <TextBlock FontWeight="DemiBold" Text="输出类型" />
+                <TextBlock FontWeight="DemiBold" Text="{I18N OutputType}" />
                 <TextBlock
                   FontSize="12"
                   Opacity="0.6"
-                  Text="ASIO 或 WASAPI 独占" />
+                  Text="{I18N ExclusiveOutput}" />
               </StackPanel>
 
               <ComboBox
@@ -243,11 +243,11 @@
                 Grid.Column="1"
                 VerticalAlignment="Center"
                 Spacing="2">
-                <TextBlock FontWeight="DemiBold" Text="KeyASIO 输出设备" />
+                <TextBlock FontWeight="DemiBold" Text="{I18N ClientOutput}" />
                 <TextBlock
                   FontSize="12"
                   Opacity="0.6"
-                  Text="KeyASIO 将以此设备独占播放" />
+                  Text="{I18N ClientExclusive}" />
               </StackPanel>
 
               <ComboBox
@@ -282,7 +282,7 @@
           HorizontalAlignment="Center"
           FontSize="12"
           Opacity="0.65"
-          Text="创建后会每秒播放一次测试军鼓，用于验证独占是否生效。"
+          Text="{I18N TestDrum}"
           TextWrapping="Wrap" />
       </StackPanel>
     </Grid>
@@ -297,7 +297,7 @@
         <TextBlock
           HorizontalAlignment="Center"
           Classes="h3"
-          Text="手动模式：验证设备" />
+          Text="{I18N CheckDevice}" />
 
         <suki:GlassCard Padding="18">
           <StackPanel Spacing="14">
@@ -319,17 +319,17 @@
                 Grid.Column="1"
                 VerticalAlignment="Center"
                 Spacing="2">
-                <TextBlock FontWeight="DemiBold" Text="测试军鼓播放中" />
+                <TextBlock FontWeight="DemiBold" Text="{I18N PlayingDrum}" />
                 <TextBlock
                   FontSize="12"
                   Opacity="0.65"
-                  Text="KeyASIO 已独占所选设备" />
+                  Text="{I18N ExclusiveReady}" />
               </StackPanel>
             </Grid>
 
             <Separator Opacity="0.2" />
 
-            <TextBlock Text="请在 osu! 音频设置中选择同一设备：" TextWrapping="Wrap" />
+            <TextBlock Text="{I18N ChooseSame}" TextWrapping="Wrap" />
             <Border
               Padding="10"
               Background="{DynamicResource SukiControlBorderBrush}"
@@ -345,7 +345,7 @@
               HorizontalAlignment="Center"
               FontSize="16"
               FontWeight="DemiBold"
-              Text="osu! 的音乐还能听到吗？" />
+              Text="{I18N HearMusic}" />
           </StackPanel>
         </suki:GlassCard>
 
@@ -356,11 +356,11 @@
           <Button
             Classes="Flat"
             Command="{Binding ReportSameDeviceSilentCommand}"
-            Content="听不到音乐" />
+            Content="{I18N MusicSilent}" />
           <Button
             Classes="Flat Primary"
             Command="{Binding ConfirmSameDeviceAudioCommand}"
-            Content="听得到音乐" />
+            Content="{I18N MusicAudible}" />
         </StackPanel>
       </StackPanel>
     </Grid>
@@ -375,17 +375,17 @@
         <TextBlock
           HorizontalAlignment="Center"
           Classes="h3"
-          Text="手动模式：更换 osu! 输出设备" />
+          Text="{I18N ChangeGameOutput}" />
 
         <suki:GlassCard Padding="18">
           <StackPanel Spacing="12">
             <TextBlock
               FontWeight="DemiBold"
-              Text="所选设备无法同时承载 osu! 与 KeyASIO，请让 osu! 改用其他设备播放。"
+              Text="{I18N TryAnother}"
               TextWrapping="Wrap" />
             <TextBlock
               Opacity="0.72"
-              Text="在 osu! 音频设置中逐个尝试其他设备（如显示器、USB 音响等），直到音乐能正常播放。"
+              Text="{I18N TryAnotherHint}"
               TextWrapping="Wrap" />
             <Border
               Padding="10"
@@ -398,7 +398,7 @@
                   Height="18"
                   Foreground="White"
                   Kind="VolumeHigh" />
-                <TextBlock Foreground="White" Text="测试军鼓持续播放中，可边听边试" />
+                <TextBlock Foreground="White" Text="{I18N DrumContinues}" />
               </StackPanel>
             </Border>
           </StackPanel>
@@ -411,15 +411,15 @@
           <Button
             Classes="Flat Primary"
             Command="{Binding ConfirmAlternativeDeviceAudioCommand}"
-            Content="已找到能播放的设备" />
+            Content="{I18N FoundOutput}" />
           <Button
             Classes="Flat"
             Command="{Binding ReportNoAlternativeDeviceCommand}"
-            Content="全部试过都没声音" />
+            Content="{I18N AllSilent}" />
           <Button
             Classes="Flat"
             Command="{Binding SwitchToProMixCommand}"
-            Content="改用 ProMix 一键配置"
+            Content="{I18N PreferProMix}"
             IsEnabled="{Binding IsProMixAvailable}"
             IsVisible="{Binding IsProMixAvailable}" />
         </StackPanel>
@@ -442,7 +442,7 @@
         <TextBlock
           HorizontalAlignment="Center"
           Classes="h3"
-          Text="建议改用 ProMix 模式" />
+          Text="{I18N SuggestProMix}" />
         <TextBlock
           HorizontalAlignment="Center"
           Opacity="0.75"
@@ -453,7 +453,7 @@
           HorizontalAlignment="Center"
           Foreground="{DynamicResource SukiDangerColor}"
           IsVisible="{Binding !IsProMixAvailable}"
-          Text="未加载 ProMix 插件，请安装插件后重新运行向导。"
+          Text="{I18N InstallProMix}"
           TextAlignment="Center"
           TextWrapping="Wrap" />
         <StackPanel
@@ -463,11 +463,11 @@
           <Button
             Classes="Flat"
             Command="{Binding RetryHardwareSetupCommand}"
-            Content="重新选择设备" />
+            Content="{I18N ReselectDevice}" />
           <Button
             Classes="Flat Primary"
             Command="{Binding SwitchToProMixCommand}"
-            Content="切换到 ProMix 模式"
+            Content="{I18N UseProMix}"
             IsEnabled="{Binding IsProMixAvailable}" />
         </StackPanel>
       </StackPanel>
@@ -483,7 +483,7 @@
         <TextBlock
           HorizontalAlignment="Center"
           Classes="h3"
-          Text="软件 / ProMix 模式配置" />
+          Text="{I18N SetupProMix}" />
 
         <suki:GlassCard Padding="0">
           <StackPanel>
@@ -525,11 +525,11 @@
                 Margin="15,0"
                 VerticalAlignment="Center"
                 Spacing="4">
-                <TextBlock FontWeight="DemiBold" Text="虚拟驱动状态" />
+                <TextBlock FontWeight="DemiBold" Text="{I18N VirtualStatus}" />
                 <TextBlock
                   FontSize="13"
                   Opacity="0.7"
-                  Text="{Binding VirtualDriverWarning, TargetNullValue={I18N {x:Static lang:SRKeys.Wizard_VirtualDriver_Detected}}}"
+                  Text="{Binding VirtualDriverWarning}"
                   TextTrimming="CharacterEllipsis" />
               </StackPanel>
 
@@ -542,13 +542,13 @@
                   VerticalAlignment="Center"
                   Classes="Flat"
                   Command="{Binding DownloadVirtualDriverCommand}"
-                  Content="下载"
+                  Content="{I18N DownloadDriver}"
                   ToolTip.Tip="下载 VB-Audio Cable" />
                 <Button
                   VerticalAlignment="Center"
                   Classes="Flat"
                   Command="{Binding RetryVirtualDriverCheckCommand}"
-                  Content="刷新" />
+                  Content="{I18N RefreshDriver}" />
               </StackPanel>
             </Grid>
 
@@ -579,11 +579,11 @@
                 Margin="15,0"
                 VerticalAlignment="Center"
                 Spacing="4">
-                <TextBlock FontWeight="DemiBold" Text="物理输出设备" />
+                <TextBlock FontWeight="DemiBold" Text="{I18N PhysicalOutput}" />
                 <TextBlock
                   FontSize="12"
                   Opacity="0.6"
-                  Text="最终听到声音的耳机或音响" />
+                  Text="{I18N PhysicalHint}" />
               </StackPanel>
 
               <ComboBox
@@ -626,11 +626,11 @@
                 Margin="15,0"
                 VerticalAlignment="Center"
                 Spacing="4">
-                <TextBlock FontWeight="DemiBold" Text="游戏设置指引" />
+                <TextBlock FontWeight="DemiBold" Text="{I18N GameInstructions}" />
                 <TextBlock
                   FontSize="12"
                   Opacity="0.6"
-                  Text="在 osu! 设置中将输出设备改为 [VB-Audio Cable]"
+                  Text="{I18N ChooseCable}"
                   TextWrapping="Wrap" />
               </StackPanel>
             </Grid>
@@ -669,7 +669,7 @@
             <TextBlock
               HorizontalAlignment="Center"
               Opacity="0.7"
-              Text="当前设备不受支持，请返回选择其他设备。"
+              Text="{I18N ValidationHint}"
               TextAlignment="Center"
               TextWrapping="Wrap" />
           </StackPanel>

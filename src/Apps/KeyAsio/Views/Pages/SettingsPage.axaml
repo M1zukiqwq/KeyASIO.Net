@@ -11,12 +11,8 @@
   xmlns:suki="https://github.com/kikipoulet/SukiUI"
   xmlns:vm="using:KeyAsio.ViewModels"
   x:Name="Self"
-  x:DataType="vm:MainWindowViewModel"
+  x:DataType="vm:SettingsPageViewModel"
   mc:Ignorable="d">
-
-  <Design.DataContext>
-    <vm:MainWindowViewModel />
-  </Design.DataContext>
 
   <ScrollViewer>
     <StackPanel Margin="20" Spacing="20">
@@ -56,7 +52,7 @@
                 MinWidth="150"
                 HorizontalAlignment="Right"
                 ItemsSource="{Binding AvailableThemes}"
-                SelectedItem="{Binding AppSettings.General.Theme}">
+                SelectedItem="{Binding General.Theme}">
                 <ComboBox.ItemTemplate>
                   <DataTemplate>
                     <TextBlock>
@@ -72,23 +68,19 @@
               </ComboBox>
             </controls:SettingItem>
 
-            <!--            <controls:SettingItem Header="{I18N {x:Static lang:SRKeys.Wizard_Title}}" Icon="AutoFix">
-              <Button
-                Classes="Flat"
-                Command="{Binding OpenWizardCommand}"
-                Content="{I18N {x:Static lang:SRKeys.Wizard_Start}}" />
-            </controls:SettingItem>-->
+
             <controls:SettingItem
               Classes="Switch"
               Header="{I18N {x:Static lang:SRKeys.Settings_AllowMultipleInstances}}"
+              Description="{I18N NextLaunch}"
               Icon="LayersTriple"
-              IsChecked="{Binding AppSettings.General.AllowMultipleInstance}" />
+              IsChecked="{Binding General.AllowMultipleInstance}" />
             <controls:SettingItem
               Classes="Switch"
               Description="{I18N {x:Static lang:SRKeys.Settings_LegacyModeDescription}}"
               Header="{I18N {x:Static lang:SRKeys.Settings_LegacyModeKeyOnly}}"
               Icon="Keyboard"
-              IsChecked="{Binding !AppSettings.Sync.EnableSync}" />
+              IsChecked="{Binding !Sync.EnableSync}" />
           </StackPanel>
         </suki:GroupBox>
       </suki:GlassCard>
@@ -98,7 +90,7 @@
           <StackPanel Spacing="15">
             <TextBlock Text="{I18N {x:Static lang:SRKeys.Settings_OsuFolderPath}}" />
             <Grid ColumnDefinitions="*, Auto">
-              <TextBox Margin="0,0,10,0" Text="{Binding AppSettings.Paths.OsuFolderPath, UpdateSourceTrigger=LostFocus}" />
+              <TextBox Margin="0,0,10,0" Text="{Binding Paths.OsuFolderPath, UpdateSourceTrigger=LostFocus}" />
               <Button
                 Grid.Column="1"
                 Width="35"
@@ -121,47 +113,47 @@
               Description="{I18N {x:Static lang:SRKeys.Settings_RawInputDescription}}"
               Header="{I18N {x:Static lang:SRKeys.Settings_RawInput}}"
               Icon="KeyboardVariant"
-              IsChecked="{Binding AppSettings.Input.UseRawInput}" />
+              IsChecked="{Binding Input.UseRawInput}" />
 
             <controls:SettingItem
               Classes="Switch"
               Description="{I18N {x:Static lang:SRKeys.Sync_RtssMonitoringDescription}}"
               Header="{I18N {x:Static lang:SRKeys.Sync_RtssMonitoring}}"
               Icon="Monitor"
-              IsChecked="{Binding AppSettings.Sync.EnableRtssMonitoring}" />
+              IsChecked="{Binding Sync.EnableRtssMonitoring}" />
 
             <controls:SettingItem
               Classes="Switch"
               Description="{I18N {x:Static lang:SRKeys.Settings_PerformanceBoost}}"
               Header="{I18N {x:Static lang:SRKeys.Settings_EnableAvx512}}"
               Icon="RocketLaunch"
-              IsChecked="{Binding AppSettings.Performance.EnableAvx512}" />
+              IsChecked="{Binding Performance.EnableAvx512}" />
 
             <controls:SettingItem
               Classes="Switch"
               Description="{I18N {x:Static lang:SRKeys.Settings_MmcssDescription}}"
               Header="MMCSS Pro Audio"
               Icon="Waveform"
-              IsChecked="{Binding AppSettings.Performance.EnableMmcss}" />
+              IsChecked="{Binding Performance.EnableMmcss}" />
 
             <controls:SettingItem
               Classes="Switch"
               Description="{I18N {x:Static lang:SRKeys.Settings_ExtendedVolumeDescription}}"
               Header="{I18N {x:Static lang:SRKeys.Settings_ExtendedVolume}}"
               Icon="VolumeHigh"
-              IsChecked="{Binding AppSettings.Audio.EnableExtendedVolume}" />
+              IsChecked="{Binding Audio.EnableExtendedVolume}" />
 
             <controls:SettingItem
               Classes="Switch"
               Header="{I18N {x:Static lang:SRKeys.Settings_DebugConsole}}"
               Icon="Console"
-              IsChecked="{Binding AppSettings.Logging.EnableDebugConsole}" />
+              IsChecked="{Binding Logging.EnableDebugConsole}" />
 
             <controls:SettingItem
               Classes="Switch"
               Header="{I18N {x:Static lang:SRKeys.Settings_ErrorReporting}}"
               Icon="Bug"
-              IsChecked="{Binding AppSettings.Logging.EnableErrorReporting}" />
+              IsChecked="{Binding Logging.EnableErrorReporting}" />
           </StackPanel>
         </suki:GroupBox>
       </suki:GlassCard>

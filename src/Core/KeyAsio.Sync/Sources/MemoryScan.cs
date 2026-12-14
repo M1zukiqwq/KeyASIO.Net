@@ -19,10 +19,12 @@ public class MemoryScan
 
     private Process? _process;
     private volatile bool _processExited;
+    private bool _pollForExit;
     private SigScan? _sigScan;
     private MemoryProfile? _memoryProfile;
     private MemoryContext<OsuMemoryData>? _memoryContext;
 
+    private string? _detectedExecutableDirectory;
     private string? _songsDirectory;
     private bool _scanSuccessful;
     private readonly OsuMemoryData _osuMemoryData = new();
@@ -30,6 +32,40 @@ public class MemoryScan
     private Task? _readTask;
     private CancellationTokenSource? _cts;
     private bool _isStarted;
+    private int _candidateId;
+    private int _accessDeniedPid;
+    private int _reportedCandidate;
+    private long _nextErrorLog;
+    public int CandidateId => Volatile.Read(ref _candidateId);
+    public int AccessDeniedPid => Volatile.Read(ref _accessDeniedPid);
+
+    private void ReportFailure(Exception ex)
+    {
+        var now = Environment.TickCount64;
+        if (now < _nextErrorLog) return;
+        _nextErrorLog = now + 15000;
+        _logger.LogWarning(ex, "osu!stable sync failed for PID {Pid}. Retrying.", CandidateId);
+    }
+
+    private void ReportAccessDenied(int pid, Exception? ex)
+    {
+        var now = Environment.TickCount64;
+        if (now < _nextErrorLog) return;
+        _nextErrorLog = now + 15000;
+        if (ex != null)
+        {
+            _logger.LogWarning(
+                ex,
+                "Access denied while attaching to osu!stable PID {Pid}. KeyASIO may be running at Low integrity or osu! may be running as Administrator.",
+                pid);
+        }
+        else
+        {
+            _logger.LogWarning(
+                "Access denied while inspecting osu! PID {Pid}. KeyASIO may be running at Low integrity or osu! may be running as Administrator.",
+                pid);
+        }
+    }
     private readonly ManualResetEventSlim _intervalUpdatedEvent = new(false);
     private readonly ManualResetEventSlim _scanResumeEvent = new(true);
     private volatile bool _scanSuppressed;
@@ -83,8 +119,8 @@ public class MemoryScan
 
         _cts = new CancellationTokenSource();
         // WARN: Single threaded reading to avoid thread pool switching
-        _readTask = Task.Factory.StartNew(ReadImpl,
-            TaskCreationOptions.LongRunning | TaskCreationOptions.DenyChildAttach);
+        _readTask = Task.Factory.StartNew(ReadImpl, CancellationToken.None,
+            TaskCreationOptions.LongRunning | TaskCreationOptions.DenyChildAttach, TaskScheduler.Default);
     }
 
     public async Task StopAsync()
@@ -96,7 +132,10 @@ public class MemoryScan
         if (_readTask != null)
             await _readTask;
 
-        CleanupProcess(MemoryReadObject);
+        CleanupProcess(MemoryReadObject, delayOnDisconnect: false);
+        Volatile.Write(ref _candidateId, 0);
+        Volatile.Write(ref _accessDeniedPid, 0);
+        _reportedCandidate = 0;
         _cts.Dispose();
         _intervalUpdatedEvent.Reset();
 
@@ -151,21 +190,35 @@ public class MemoryScan
         var memoryReadObject = MemoryReadObject;
         var stopwatch = Stopwatch.StartNew();
 
+        _logger.LogInformation("osu!stable sync worker started");
         while (!_cts!.IsCancellationRequested)
         {
-            if (_scanSuppressed)
+            try
             {
-                WaitWhileScanSuppressed(memoryReadObject);
-                continue;
-            }
+                if (_scanSuppressed)
+                {
+                    Volatile.Write(ref _candidateId, 0);
+                    Volatile.Write(ref _accessDeniedPid, 0);
+                    WaitWhileScanSuppressed(memoryReadObject);
+                    continue;
+                }
 
-            if (!EnsureConnected(memoryReadObject))
+                if (!EnsureConnected(memoryReadObject))
+                {
+                    WaitInterruptible(500);
+                    continue;
+                }
+
+                RunConnectedLoop(memoryReadObject, stopwatch);
+            }
+            catch (OperationCanceledException) when (_cts.IsCancellationRequested) { break; }
+            catch (Exception ex)
             {
-                WaitInterruptible(500);
-                continue;
+                // Do not leave a faulted long-running task while the UI still says sync is on.
+                _processExited = true;
+                ReportFailure(ex);
+                WaitInterruptible(1000);
             }
-
-            RunConnectedLoop(memoryReadObject, stopwatch);
         }
     }
 
@@ -174,6 +227,7 @@ public class MemoryScan
         using var timerScope = new HighPrecisionTimerScope();
         var nextGeneralScan = 0L;
         var nextTimingScan = 0L;
+        var nextLifetimeCheck = 0L;
 
         while (!_cts!.IsCancellationRequested && _process != null && !_processExited)
         {
@@ -181,6 +235,16 @@ public class MemoryScan
             {
                 WaitWhileScanSuppressed(memoryReadObject);
                 return;
+            }
+
+            if (_pollForExit && stopwatch.ElapsedMilliseconds >= nextLifetimeCheck)
+            {
+                nextLifetimeCheck = stopwatch.ElapsedMilliseconds + 1000;
+                if (!IsStillRunning(_process.Id))
+                {
+                    _processExited = true;
+                    return;
+                }
             }
 
             if (!EnsureScanned())
@@ -253,88 +317,143 @@ public class MemoryScan
     {
         if (_scanSuppressed) return false;
 
-        if (_process != null && !_processExited)
+        if (_process != null && !_processExited && _memoryContext != null)
             return true;
 
         CleanupProcess(memoryReadObject);
 
         try
         {
-            var stableProcess = OsuProcessFilter.FindRunningStableProcess(out _);
-            if (stableProcess != null)
+            var stableProcess = OsuProcessFilter.FindRunningStableProcess(
+                out var executableDirectory,
+                out var candidate,
+                out var accessDenied);
+            Volatile.Write(ref _candidateId, stableProcess?.Id ?? candidate);
+            if (_reportedCandidate != CandidateId)
             {
-                _process = stableProcess;
+                _reportedCandidate = CandidateId;
+                if (stableProcess != null)
+                    _logger.LogInformation("Detected osu!stable PID {Pid}", CandidateId);
+                else if (accessDenied && candidate != 0)
+                    _logger.LogWarning("Found osu! PID {Pid}, but process access was denied.", candidate);
+                else if (candidate != 0)
+                    _logger.LogInformation("Found osu! PID {Pid}, awaiting client identification", candidate);
+            }
 
-                try
+            if (stableProcess == null)
+            {
+                Volatile.Write(ref _accessDeniedPid, accessDenied ? candidate : 0);
+                if (accessDenied && candidate != 0)
                 {
-                    var uptime = DateTime.Now - _process.StartTime;
-                    if (uptime.TotalSeconds < 6)
+                    ReportAccessDenied(candidate, null);
+                }
+
+                return false;
+            }
+
+            _process = stableProcess;
+            _detectedExecutableDirectory = executableDirectory;
+            _processExited = false;
+
+            try
+            {
+                var uptime = DateTime.Now - _process.StartTime;
+                if (uptime.TotalSeconds < 6)
+                {
+                    _logger.LogInformation(
+                        "osu! process detected early (uptime {Uptime:F1}s). Waiting for the game to finish starting...",
+                        uptime.TotalSeconds);
+                    for (var i = 0; i < (6 - uptime.TotalSeconds) * 10; i++)
                     {
-                        _logger.LogInformation(
-                            "osu! process detected early (uptime {Uptime:F1}s). Delaying connection for 10s...",
-                            uptime.TotalSeconds);
-                        for (var i = 0; i < 60; i++)
-                        {
-                            if (_cts?.IsCancellationRequested == true) return false;
-                            if (_scanSuppressed) return false;
-                            Thread.Sleep(100);
-                        }
+                        if (_cts?.IsCancellationRequested == true) return false;
+                        if (_scanSuppressed) return false;
+                        Thread.Sleep(100);
                     }
                 }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "Failed to check process uptime");
-                }
-
-                _process.EnableRaisingEvents = true;
-                _process.Exited += OnProcessExited;
-                _processExited = false;
-
-                if (_process.HasExited)
-                {
-                    CleanupProcess(memoryReadObject);
-                    return false;
-                }
-
-                _sigScan = new SigScan(_process);
-                _memoryContext = new MemoryContext<OsuMemoryData>(_sigScan, _memoryProfile!);
-                if (!_memoryContext.TryGetProfile("AudioTime", out _valueDefinition))
-                {
-                    _logger.LogWarning("Memory profile is missing required 'AudioTime' definition");
-                }
-
-                _memoryContext.TryGetProfile("ScoreProcessor", out _scoreProcessorValueDefinition);
-                _memoryContext.TryGetProfile("ScoreV2", out _scoreV2ValueDefinition);
-                _memoryContext.TryGetProfile("Combo", out _comboValueDefinition);
-                _memoryContext.TryGetProfile("Hit100", out _hit100ValueDefinition);
-                _memoryContext.TryGetProfile("Hit300", out _hit300ValueDefinition);
-                _memoryContext.TryGetProfile("Hit50", out _hit50ValueDefinition);
-                _memoryContext.TryGetProfile("HitGeki", out _hitGekiValueDefinition);
-                _memoryContext.TryGetProfile("HitKatu", out _hitKatuValueDefinition);
-                _memoryContext.TryGetProfile("HitMiss", out _hitMissValueDefinition);
-
-                _logger.LogInformation("Connected to osu! process");
-                MemoryReadObject.ProcessId = _process.Id;
-                return true;
             }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to check process uptime");
+            }
+
+            _pollForExit = false;
+            try
+            {
+                _process.Exited += OnProcessExited;
+                _process.EnableRaisingEvents = true;
+            }
+            catch (System.ComponentModel.Win32Exception ex)
+            {
+                // Exit notifications are optional. Poll the public process list at 1 Hz instead.
+                _process.Exited -= OnProcessExited;
+                _pollForExit = true;
+                _logger.LogDebug(ex, "Using polling for osu! exit notifications");
+            }
+
+            if (_processExited || (_pollForExit && !IsStillRunning(_process.Id)))
+            {
+                CleanupProcess(memoryReadObject);
+                return false;
+            }
+
+            _sigScan = new SigScan(_process);
+            _memoryContext = new MemoryContext<OsuMemoryData>(_sigScan, _memoryProfile!);
+            if (!_memoryContext.TryGetProfile("AudioTime", out _valueDefinition))
+            {
+                _logger.LogWarning("Memory profile is missing required 'AudioTime' definition");
+            }
+
+            _memoryContext.TryGetProfile("ScoreProcessor", out _scoreProcessorValueDefinition);
+            _memoryContext.TryGetProfile("ScoreV2", out _scoreV2ValueDefinition);
+            _memoryContext.TryGetProfile("Combo", out _comboValueDefinition);
+            _memoryContext.TryGetProfile("Hit100", out _hit100ValueDefinition);
+            _memoryContext.TryGetProfile("Hit300", out _hit300ValueDefinition);
+            _memoryContext.TryGetProfile("Hit50", out _hit50ValueDefinition);
+            _memoryContext.TryGetProfile("HitGeki", out _hitGekiValueDefinition);
+            _memoryContext.TryGetProfile("HitKatu", out _hitKatuValueDefinition);
+            _memoryContext.TryGetProfile("HitMiss", out _hitMissValueDefinition);
+
+            Volatile.Write(ref _accessDeniedPid, 0);
+            _logger.LogInformation("Connected to osu! process");
+            MemoryReadObject.ProcessId = _process.Id;
+            return true;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error finding osu! process");
+            if (ProcessIntegrityDiagnostics.IsAccessDeniedException(ex))
+            {
+                var deniedPid = _process?.Id ?? CandidateId;
+                Volatile.Write(ref _accessDeniedPid, deniedPid);
+                ReportAccessDenied(deniedPid, ex);
+            }
+            else
+            {
+                Volatile.Write(ref _accessDeniedPid, 0);
+                ReportFailure(ex);
+            }
+
+            CleanupProcess(memoryReadObject, delayOnDisconnect: false);
         }
 
         return false;
     }
 
+    private static bool IsStillRunning(int id)
+    {
+        var processes = Process.GetProcessesByName(OsuProcessFilter.OsuProcessName);
+        try { return Array.Exists(processes, process => process.Id == id); }
+        finally { foreach (var process in processes) process.Dispose(); }
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void OnProcessExited(object? sender, EventArgs e)
     {
-        _processExited = true;
+        if (ReferenceEquals(sender, _process)) _processExited = true;
     }
 
     private void CleanupProcess(MemoryReadObject memoryReadObject, bool delayOnDisconnect = true)
     {
-        var exiting = _process != null;
+        var exiting = memoryReadObject.ProcessId > 0;
         if (_process != null)
         {
             _process.Exited -= OnProcessExited;
@@ -346,6 +465,7 @@ public class MemoryScan
         _process = null;
         _sigScan = null;
         _memoryContext = null;
+        _detectedExecutableDirectory = null;
         _songsDirectory = null;
         _scanSuccessful = false;
         _scoreProcessorValueDefinition = null;
@@ -370,7 +490,7 @@ public class MemoryScan
             _logger.LogInformation("Disconnected from osu! process");
             if (delayOnDisconnect)
             {
-                Thread.Sleep(2000);
+                WaitInterruptible(500);
             }
         }
     }
@@ -403,11 +523,17 @@ public class MemoryScan
 
         try
         {
-            var mainModuleFileName = _process?.MainModule?.FileName;
-            if (string.IsNullOrEmpty(mainModuleFileName)) return;
+            var baseDirectory = _detectedExecutableDirectory;
+            if (string.IsNullOrEmpty(baseDirectory))
+            {
+                var mainModuleFileName = _process?.MainModule?.FileName;
+                if (!string.IsNullOrEmpty(mainModuleFileName))
+                {
+                    baseDirectory = Path.GetDirectoryName(mainModuleFileName);
+                }
+            }
 
-            var baseDirectory = Path.GetDirectoryName(mainModuleFileName);
-            if (baseDirectory == null) return;
+            if (string.IsNullOrEmpty(baseDirectory)) return;
 
             var beatmapDirectory = "Songs";
             var configPath = Path.Combine(baseDirectory, $"osu!.{Environment.UserName}.cfg");
@@ -466,11 +592,14 @@ public class MemoryScan
         try
         {
             _memoryContext!.BeginUpdate();
+            // Populate leaves a property untouched when the read fails. Never mix
+            // a stale folder with a filename from another scan, or vice versa.
+            _osuMemoryData.FolderName = _osuMemoryData.OsuFileName = string.Empty;
             _memoryContext.Populate(_osuMemoryData);
 
-            memoryReadObject.OsuStatus = (OsuMemoryStatus)_osuMemoryData.RawStatus;
             memoryReadObject.PlayerName = _osuMemoryData.Username;
             memoryReadObject.Mods = (Mods)_osuMemoryData.Mods;
+            PublishBeatmapAndStatus(_osuMemoryData, _songsDirectory);
 
             if (memoryReadObject.OsuStatus == OsuMemoryStatus.Playing)
             {
@@ -496,26 +625,6 @@ public class MemoryScan
                 memoryReadObject.Combo = 0;
             }
 
-            if (_songsDirectory != null)
-            {
-                var folderName = _osuMemoryData.FolderName;
-                var osuFileName = _osuMemoryData.OsuFileName;
-
-                if (string.IsNullOrEmpty(osuFileName))
-                {
-                    return true;
-                }
-
-                if (memoryReadObject.BeatmapIdentifier.Filename == osuFileName && _folderName == folderName)
-                {
-                    return true;
-                }
-
-                _folderName = folderName;
-                var directory = Path.Combine(_songsDirectory, folderName);
-                memoryReadObject.BeatmapIdentifier = new BeatmapIdentifier(directory, osuFileName);
-            }
-
             return true;
         }
         catch (Exception ex)
@@ -524,6 +633,37 @@ public class MemoryScan
             CleanupProcess(memoryReadObject);
             return false;
         }
+    }
+
+    internal void PublishBeatmapAndStatus(OsuMemoryData data, string? songsDirectory)
+    {
+        var memory = MemoryReadObject;
+        var status = (OsuMemoryStatus)data.RawStatus;
+        var enteringPlay = status == OsuMemoryStatus.Playing && memory.OsuStatus != status;
+
+        // Each setter publishes a snapshot. Exit gameplay before showing a menu map,
+        // but publish the current map before starting a new round.
+        if (!enteringPlay) memory.OsuStatus = status;
+
+        if (songsDirectory != null && !string.IsNullOrWhiteSpace(data.FolderName) &&
+            !string.IsNullOrWhiteSpace(data.OsuFileName))
+        {
+            if (_folderName != data.FolderName || memory.BeatmapIdentifier.Filename != data.OsuFileName)
+            {
+                var directory = Path.Combine(songsDirectory, data.FolderName);
+                _folderName = data.FolderName;
+                memory.BeatmapIdentifier = new BeatmapIdentifier(directory, data.OsuFileName);
+            }
+        }
+        else if (enteringPlay)
+        {
+            // Wait for the first complete pair rather than playing the previous room's map.
+            // A transient failure during an active round must not interrupt that round.
+            _folderName = null;
+            memory.BeatmapIdentifier = default;
+        }
+
+        if (enteringPlay) memory.OsuStatus = status;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

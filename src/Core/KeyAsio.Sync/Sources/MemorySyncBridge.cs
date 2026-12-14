@@ -15,6 +15,7 @@ public class MemorySyncBridge
     private readonly SyncSessionContext _syncSessionContext;
     private readonly AppSettings _appSettings;
     private readonly ILogger<MemorySyncBridge> _logger;
+    private readonly SemaphoreSlim _transition = new(1, 1);
     private bool _initialized;
     private bool _isRunning;
     private volatile bool _isStopping;
@@ -49,10 +50,7 @@ public class MemorySyncBridge
         _logger.LogInformation("Initial EnableSync state: {State}", _appSettings.Sync.EnableSync);
         _logger.LogInformation("Initial EnableMixSync state: {State}", _appSettings.Sync.EnableMixSync);
 
-        if (_appSettings.Sync.EnableSync)
-        {
-            StartScanning();
-        }
+        PendingTransition = ReconcileAsync();
     }
 
     private void OnScanningSettingsChanged(object? sender, PropertyChangedEventArgs e)
@@ -83,21 +81,34 @@ public class MemorySyncBridge
     {
         if (e.PropertyName == nameof(AppSettingsSync.EnableSync))
         {
-            if (_appSettings.Sync.EnableSync)
-            {
-                _logger.LogInformation("Memory Sync enabled.");
-                StartScanning();
-            }
-            else
-            {
-                _logger.LogInformation("Memory Sync disabled.");
-                _ = StopScanningAsync();
-            }
+            PendingTransition = ReconcileAsync();
         }
         else if (e.PropertyName == nameof(AppSettingsSync.EnableMixSync))
         {
             _logger.LogInformation("EnableMixSync changed to: {State}", _appSettings.Sync.EnableMixSync);
         }
+    }
+
+    public Task PendingTransition { get; private set; } = Task.CompletedTask;
+
+    private async Task ReconcileAsync()
+    {
+        await _transition.WaitAsync();
+        try
+        {
+            // A new request may arrive while a source is stopping. Only the latest choice matters.
+            while (_isRunning != _appSettings.Sync.EnableSync)
+            {
+                if (_appSettings.Sync.EnableSync) StartScanning();
+                else await StopScanningAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to change sync state");
+            _appSettings.Sync.EnableSync = _isRunning;
+        }
+        finally { _transition.Release(); }
     }
 
     private void StartScanning()

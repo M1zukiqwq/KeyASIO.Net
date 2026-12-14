@@ -1,37 +1,20 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using KeyAsio.Application.Localization;
+using KeyAsio.Configuration;
 using KeyAsio.Lang;
 using KeyAsio.Services;
-using KeyAsio.Configuration;
 using KeyAsio.Views.Dialogs;
-using Microsoft.Extensions.Logging;
-using Milki.Extensions.Configuration;
 using Milki.Extensions.MouseKeyHook;
 using SukiUI.Dialogs;
 
 namespace KeyAsio.ViewModels;
 
-public partial class KeyBindingViewModel : ObservableObject
+public sealed partial class KeyBindingViewModel(AppSettings settings, KeyboardBindingInitializer keyboard,
+    SettingsManager changes, ISukiDialogManager manager, ClientDialogs dialogs) : ObservableObject
 {
-    private readonly ILogger<KeyBindingViewModel> _logger;
-    private readonly AppSettings _appSettings;
-    private readonly KeyboardBindingInitializer _keyboardBindingInitializer;
-    private readonly ISukiDialogManager _dialogManager;
-
-    public KeyBindingViewModel(
-        ILogger<KeyBindingViewModel> logger,
-        ISukiDialogManager dialogManager,
-        AppSettings appSettings,
-        KeyboardBindingInitializer keyboardBindingInitializer)
-    {
-        _logger = logger;
-        _appSettings = appSettings;
-        _keyboardBindingInitializer = keyboardBindingInitializer;
-        _dialogManager = dialogManager;
-
-        UpdateBoundKeys();
-    }
+    private KeyEditorDialogViewModel? _editor;
+    private bool _active;
 
     public List<string> Modes { get; } =
     [
@@ -41,99 +24,74 @@ public partial class KeyBindingViewModel : ObservableObject
     ];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BoundKeys))]
     public partial string SelectedMode { get; set; } = "standard";
 
-    partial void OnSelectedModeChanged(string value)
-    {
-        UpdateBoundKeys();
-    }
+    public IReadOnlyList<HookKeys> BoundKeys => Read(SelectedMode);
 
-    [ObservableProperty]
-    private ObservableCollection<HookKeys> _boundKeys = new();
+    private static int Columns(string mode) => mode.StartsWith("mania ", StringComparison.Ordinal)
+        && int.TryParse(mode.AsSpan(6, mode.Length - 7), out var n) ? n : 0;
 
-    private void UpdateBoundKeys()
+    private List<HookKeys> Read(string mode) => mode switch
     {
-        var list = GetCurrentKeyList();
-        var collection = new ObservableCollection<HookKeys>(list);
-        collection.CollectionChanged += (_, _) =>
+        "taiko" => settings.Input.TaikoKeys,
+        "catch" => settings.Input.CatchKeys,
+        _ when Columns(mode) is > 0 and var count => settings.Input.ManiaKeys.GetValueOrDefault(count) ?? [],
+        _ => settings.Input.OsuKeys
+    };
+
+    private void Write(string mode, List<HookKeys> keys, bool strict)
+    {
+        switch (mode)
         {
-            try
-            {
-                SaveCurrentKeyList(collection.Distinct().ToList());
-                _appSettings.Save();
-                if (_keyboardBindingInitializer != null!)
-                {
-                    _keyboardBindingInitializer.UnregisterAll();
-                    _keyboardBindingInitializer.RegisterAllKeys();
-                }
-            }
-            catch (Exception e)
-            {
-                _logger.LogError(e, "Failed to save key bindings.");
-            }
-        };
-        BoundKeys = collection;
-    }
-
-    private List<HookKeys> GetCurrentKeyList()
-    {
-        return SelectedMode switch
-        {
-            "standard" => _appSettings.Input.OsuKeys,
-            "taiko" => _appSettings.Input.TaikoKeys,
-            "catch" => _appSettings.Input.CatchKeys,
-            var m when m.StartsWith("mania") => GetManiaKeys(m),
-            _ => new List<HookKeys>()
-        };
-    }
-
-    private void SaveCurrentKeyList(List<HookKeys> keys)
-    {
-        switch (SelectedMode)
-        {
-            case "standard": _appSettings.Input.OsuKeys = keys; break;
-            case "taiko": _appSettings.Input.TaikoKeys = keys; break;
-            case "catch": _appSettings.Input.CatchKeys = keys; break;
-            case var m when m.StartsWith("mania"): SaveManiaKeys(m, keys); break;
+            case "standard": settings.Input.OsuKeys = keys; break;
+            case "taiko": settings.Input.TaikoKeys = keys; break;
+            case "catch": settings.Input.CatchKeys = keys; break;
+            default: settings.Input.ManiaKeys[Columns(mode)] = keys; break;
         }
+        keyboard.UnregisterAll();
+        keyboard.RegisterAllKeys(strict);
     }
 
-    private List<HookKeys> GetManiaKeys(string mode)
+    public void SetWindowActive(bool active)
     {
-        var keyCount = int.Parse(mode.Split(' ').Last().TrimEnd('K'));
-        if (!_appSettings.Input.ManiaKeys.TryGetValue(keyCount, out var keys))
-        {
-            keys = new List<HookKeys>();
-            _appSettings.Input.ManiaKeys[keyCount] = keys;
-        }
-
-        return keys;
-    }
-
-    private void SaveManiaKeys(string mode, List<HookKeys> keys)
-    {
-        var keyCount = int.Parse(mode.Split(' ').Last().TrimEnd('K'));
-        _appSettings.Input.ManiaKeys[keyCount] = keys;
+        _active = active;
+        _editor?.SetRecording(active);
     }
 
     [RelayCommand]
-    public void AddKey()
+    private async Task AddKey()
     {
-        _dialogManager.DismissDialog();
-
-        if (_keyboardBindingInitializer?.KeyboardHook is null)
-        {
-            // Should not happen if initialized correctly
-            return;
-        }
-
-        // Pass BoundKeys directly to the dialog view model
-        var vm = new KeyEditorDialogViewModel(_keyboardBindingInitializer.KeyboardHook, BoundKeys);
-
-        _dialogManager.CreateDialog()
-            .WithContent(new KeyEditorDialogView { DataContext = vm })
+        if (dialogs.HasDialog || keyboard.KeyboardHook is null) return;
+        var mode = SelectedMode;
+        var original = Read(mode);
+        using var editor = new KeyEditorDialogViewModel(keyboard.KeyboardHook, original, Columns(mode));
+        var builder = manager.CreateDialog()
+            .WithContent(new KeyEditorDialogView { DataContext = editor })
             .WithTitle(SR.KeyBinding_EditBindings)
-            .WithActionButton(SR.Common_OK, _ => vm.Dispose(), true)
-            .TryShow();
+            .WithActionButton(SR.Common_Cancel, _ => { }, true)
+            .WithActionButton(SR.Common_OK, dialog =>
+            {
+                if (!editor.IsValid)
+                {
+                    editor.Message = UiText.Get("EditColumns", Columns(mode));
+                    return;
+                }
+                var next = editor.Draft.Distinct().ToList();
+                try
+                {
+                    if (!original.SequenceEqual(next))
+                        changes.Commit(() => Write(mode, next, true), () => Write(mode, original, false));
+                    OnPropertyChanged(nameof(BoundKeys));
+                    manager.TryDismissDialog(dialog);
+                }
+                catch (Exception e) { dialogs.ReportError(e); }
+            }, false);
+        try
+        {
+            _editor = editor;
+            await dialogs.PresentAsync(builder, () => editor.SetRecording(_active), editor.Dispose);
+        }
+        finally { _editor = null; }
     }
 }

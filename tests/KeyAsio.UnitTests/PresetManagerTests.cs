@@ -1,28 +1,28 @@
 using KeyAsio.Configuration;
-using KeyAsio.Services;
+using KeyAsio.Application.Services;
 
 namespace KeyAsio.UnitTests;
 
 public class PresetManagerTests
 {
     [Fact]
-    public async Task GetCurrentPresetMode_ReturnsFast_AfterApplyingFastPreset()
+    public void GetCurrentPresetMode_ReturnsFast_AfterApplyingFastPreset()
     {
         var settings = new AppSettings();
         var manager = new PresetManager(settings);
 
-        await manager.ApplyPreset(PresetMode.Fast, null!);
+        manager.Apply(PresetManager.For(PresetMode.Fast));
 
         Assert.Equal(PresetMode.Fast, manager.GetCurrentPresetMode());
     }
 
     [Fact]
-    public async Task GetCurrentPresetMode_ReturnsExtreme_AfterApplyingExtremePreset()
+    public void GetCurrentPresetMode_ReturnsExtreme_AfterApplyingExtremePreset()
     {
         var settings = new AppSettings();
         var manager = new PresetManager(settings);
 
-        await manager.ApplyPreset(PresetMode.Extreme, null!);
+        manager.Apply(PresetManager.For(PresetMode.Extreme));
 
         Assert.Equal(PresetMode.Extreme, manager.GetCurrentPresetMode());
     }

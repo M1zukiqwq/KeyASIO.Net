@@ -11,7 +11,7 @@
   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
   xmlns:suki="https://github.com/kikipoulet/SukiUI"
   xmlns:vm="using:KeyAsio.ViewModels"
-  x:DataType="vm:MainWindowViewModel"
+  x:DataType="vm:DashboardViewModel"
   mc:Ignorable="d">
 
   <UserControl.Resources>
@@ -32,23 +32,19 @@
     </LinearGradientBrush>
   </UserControl.Resources>
 
-  <Design.DataContext>
-    <vm:MainWindowViewModel />
-  </Design.DataContext>
-
-  <Grid Margin="20" RowDefinitions="Auto,*,Auto">
+  <Grid Margin="20" RowDefinitions="Auto,Auto,*,Auto">
 
     <!--  Top: Switcher  -->
     <suki:GlassCard
       Margin="0,0,0,15"
       Classes="Surface"
-      IsVisible="{Binding AppSettings.Sync.EnableSync}">
+      IsVisible="{Binding Sync.EnableSync}">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <controls:DashboardSwitch
             x:Name="MixSwitch"
             HasMixModeTag="{Binding PluginManager.HasMixModeTag}"
-            IsChecked="{Binding AppSettings.Sync.EnableMixSync}"
+            IsChecked="{Binding Sync.EnableMixSync}"
             IsCorrupt="{Binding PluginManager.ActivePlugin, Converter={x:Static ObjectConverters.IsNull}}"
             IsEnabled="{Binding PluginManager.IsMixSwitchEnabled}"
             IsPro="{Binding PluginManager.IsMixModeTagPro}"
@@ -68,20 +64,63 @@
       </DockPanel>
     </suki:GlassCard>
 
+    <!--  Sync Permission Warning Banner  -->
+    <suki:GlassCard
+      x:Name="PermissionWarningCard"
+      Grid.Row="1"
+      Margin="0,0,0,15"
+      Padding="14,10"
+      BorderBrush="{DynamicResource SukiDangerColor}"
+      BorderThickness="1"
+      IsVisible="{Binding SyncDisplay.HasPermissionIssue}">
+      <DockPanel LastChildFill="True">
+        <Button
+          Margin="12,0,0,0"
+          VerticalAlignment="Center"
+          Classes="Flat"
+          Command="{Binding ShowSyncPermissionGuideCommand}"
+          Content="{I18N SyncPermissionHowToFix}"
+          DockPanel.Dock="Right" />
+        <StackPanel
+          VerticalAlignment="Center"
+          Orientation="Horizontal"
+          Spacing="10">
+          <materialIcons:MaterialIcon
+            Width="20"
+            Height="20"
+            VerticalAlignment="Center"
+            Foreground="{DynamicResource SukiDangerColor}"
+            Kind="ShieldAlert" />
+          <StackPanel Spacing="2">
+            <TextBlock
+              FontWeight="DemiBold"
+              Foreground="{DynamicResource SukiDangerColor}"
+              Text="{Binding SyncDisplay.PermissionIssueTitle}"
+              TextWrapping="Wrap" />
+            <TextBlock
+              FontSize="12"
+              Opacity="0.85"
+              Text="{Binding SyncDisplay.PermissionIssueSummary}"
+              TextWrapping="Wrap" />
+          </StackPanel>
+        </StackPanel>
+      </DockPanel>
+    </suki:GlassCard>
+
     <!--  Center: The Core (Sphere visualization)  -->
     <controls:DashboardSphere
-      Grid.Row="1"
+      Grid.Row="2"
       IsActive="{Binding SyncDisplay.OsuStatus, Converter={StaticResource OsuStatusToActiveBoolConverter}}"
-      IsVisible="{Binding AppSettings.Sync.EnableSync}"
+      IsVisible="{Binding Sync.EnableSync}"
       ProcessId="{Binding SyncDisplay.ProcessId}"
       StatusText="{Binding SyncDisplay.SyncedStatusText}" />
 
     <!--  Legacy Mode Hint  -->
     <StackPanel
-      Grid.Row="1"
+      Grid.Row="2"
       HorizontalAlignment="Center"
       VerticalAlignment="Center"
-      IsVisible="{Binding !AppSettings.Sync.EnableSync}"
+      IsVisible="{Binding !Sync.EnableSync}"
       Spacing="10">
       <materialIcons:MaterialIcon
         Width="64"
@@ -101,21 +140,14 @@
         TextAlignment="Center"
         TextWrapping="Wrap" />
     </StackPanel>
-    <!--
-    <CheckBox
-      x:Name="CbControlStatus"
-      Grid.Row="1"
-      HorizontalAlignment="Right"
-      Content="IsActive"
-      IsCheckedChanged="CbControlStatus_OnIsCheckedChanged" />-->
     <!--  Bottom: Stats & Quick Keys  -->
     <StackPanel
-      Grid.Row="2"
+      Grid.Row="3"
       Margin="0,20,0,0"
       Spacing="15">
       <!--  Sync Info  -->
       <Panel IsVisible="{Binding SyncDisplay.OsuStatus, Converter={StaticResource OsuStatusToActiveBoolConverter}}">
-        <suki:GlassCard Classes="Surface" IsVisible="{Binding AppSettings.Sync.EnableSync}">
+        <suki:GlassCard Classes="Surface" IsVisible="{Binding Sync.EnableSync}">
           <Grid RowDefinitions="Auto,*">
             <DockPanel LastChildFill="False">
               <TextBlock FontWeight="Bold" Text="{I18N {x:Static lang:SRKeys.Dashboard_SyncStatus}}" />
@@ -167,7 +199,7 @@
           Height="140"
           Padding="15"
           Command="{Binding ShowDeviceErrorCommand}"
-          IsInteractive="{Binding AudioSettings.DeviceErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
+          IsInteractive="{Binding Runtime.DeviceErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
           <suki:GlassCard.Styles>
             <Style Selector="suki|GlassCard[IsInteractive=True]">
               <Setter Property="Cursor" Value="Hand" />
@@ -183,7 +215,7 @@
                   VerticalAlignment="Center"
                   FontWeight="Bold"
                   Text="{I18N {x:Static lang:SRKeys.Audio_Device}}" />
-                <Panel VerticalAlignment="Center" IsVisible="{Binding AudioSettings.PlaybackEngine.CurrentDeviceDescription, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <Panel VerticalAlignment="Center" IsVisible="{Binding Runtime.ActiveDevice, Converter={x:Static ObjectConverters.IsNotNull}}">
                   <Border
                     Background="{DynamicResource SukiPrimaryColor}"
                     CornerRadius="4"
@@ -193,10 +225,13 @@
                     FontSize="10"
                     FontWeight="Bold"
                     Foreground="{DynamicResource SukiPrimaryColor}"
-                    Text="{Binding AudioSettings.PlaybackEngine.CurrentDeviceDescription.WavePlayerType}" />
+                    Text="{Binding Runtime.ActiveDevice.WavePlayerType}" />
                 </Panel>
               </StackPanel>
 
+              <TextBlock IsVisible="{Binding Runtime.IsPreview}" Text="{I18N Preview}" />
+              <materialIcons:MaterialIcon Kind="AlertCircle" IsVisible="{Binding Runtime.HasError}"
+                Foreground="{DynamicResource SukiDangerColor}" ToolTip.Tip="{Binding Runtime.DeviceErrorMessage}" />
               <!--  Action Buttons  -->
               <StackPanel
                 DockPanel.Dock="Right"
@@ -205,8 +240,8 @@
                 <!--  ASIO Settings  -->
                 <Button
                   Classes="IconAction Flat"
-                  Command="{Binding AudioSettings.OpenAsioPanelCommand}"
-                  IsVisible="{Binding AudioSettings.IsAsio}"
+                  Command="{Binding Runtime.OpenAsioPanelCommand}"
+                  IsVisible="{Binding Runtime.IsAsio}"
                   ToolTip.Tip="{I18N {x:Static lang:SRKeys.Audio_DriverPanel}}">
                   <materialIcons:MaterialIcon
                     Width="16"
@@ -218,9 +253,9 @@
                 <!--  Refresh  -->
                 <Button
                   Classes="IconAction"
-                  Command="{Binding AudioSettings.ReloadAudioDeviceCommand}"
+                  Command="{Binding Runtime.ReloadAudioDeviceCommand}"
                   Cursor="Arrow"
-                  IsVisible="{Binding AppSettings.Audio.PlaybackDevice, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  IsVisible="{Binding Runtime.HasConfiguredDevice}"
                   ToolTip.Tip="{I18N {x:Static lang:SRKeys.Audio_ReloadDevice}}">
                   <materialIcons:MaterialIcon
                     Width="16"
@@ -232,9 +267,9 @@
                 <!--  Delete/Clear  -->
                 <Button
                   Classes="IconAction Danger"
-                  Command="{Binding AudioSettings.ClearAudioDeviceCommand}"
+                  Command="{Binding Runtime.ClearAudioDeviceCommand}"
                   Cursor="Arrow"
-                  IsVisible="{Binding AppSettings.Audio.PlaybackDevice, Converter={x:Static ObjectConverters.IsNotNull}}"
+                  IsVisible="{Binding Runtime.HasConfiguredDevice}"
                   ToolTip.Tip="{I18N {x:Static lang:SRKeys.Audio_ClearDevice}}">
                   <materialIcons:MaterialIcon
                     Width="16"
@@ -246,8 +281,9 @@
             </DockPanel>
 
             <Panel Grid.Row="1" VerticalAlignment="Stretch">
+              <TextBlock IsVisible="{Binding Runtime.ShowBusy}" VerticalAlignment="Center" Text="{I18N AudioBusy}" />
               <!--  No Device  -->
-              <StackPanel VerticalAlignment="Center" IsVisible="{Binding AppSettings.Audio.PlaybackDevice, Converter={x:Static ObjectConverters.IsNull}}">
+              <StackPanel VerticalAlignment="Center" IsVisible="{Binding Runtime.ShowEmpty}">
                 <TextBlock Foreground="{DynamicResource SukiText}" Text="{I18N {x:Static lang:SRKeys.Audio_NoDeviceSelected}}" />
                 <HyperlinkButton Command="{Binding NavigateToAudioEngineCommand}">
                   <StackPanel Orientation="Horizontal" Spacing="2">
@@ -260,42 +296,24 @@
                 </HyperlinkButton>
               </StackPanel>
 
-              <!--  Device Fault  -->
-              <Border
-                Padding="0"
-                HorizontalAlignment="Stretch"
+              <TextBlock
+                IsVisible="{Binding Runtime.ShowFailureDetails}"
+                Text="{Binding Runtime.DeviceErrorMessage}"
                 VerticalAlignment="Center"
-                Classes="Basic"
-                IsVisible="{Binding AudioSettings.DeviceErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}">
-                <StackPanel>
-                  <TextBlock
-                    FontSize="15"
-                    FontWeight="Bold"
-                    Foreground="{DynamicResource SukiDangerColor}"
-                    TextWrapping="Wrap">
-                    <materialIcons:MaterialIcon
-                      Width="12"
-                      Height="12"
-                      Foreground="{DynamicResource SukiDangerColor}"
-                      Kind="AlertCircle" />
-                    <Run Text="{Binding AudioSettings.DeviceErrorMessage}" /></TextBlock>
-                  <TextBlock Foreground="{DynamicResource SukiDangerColor}" TextTrimming="CharacterEllipsis">
-                    <Run Text="{Binding AppSettings.Audio.PlaybackDevice.FriendlyName}" /><Run Text=" (" /><Run Text="{Binding AppSettings.Audio.PlaybackDevice.WavePlayerType}" /><Run Text=")" />
-                  </TextBlock>
-                </StackPanel>
-              </Border>
+                TextTrimming="CharacterEllipsis"
+                Foreground="{DynamicResource SukiDangerColor}" />
 
               <!--  Device Info  -->
               <Grid
                 VerticalAlignment="Center"
-                IsVisible="{Binding AudioSettings.PlaybackEngine.CurrentDeviceDescription, Converter={x:Static ObjectConverters.IsNotNull}}"
+                IsVisible="{Binding Runtime.ActiveDevice, Converter={x:Static ObjectConverters.IsNotNull}}"
                 RowDefinitions="Auto,*">
 
                 <TextBlock
                   Margin="0,10"
                   FontSize="15"
                   FontWeight="DemiBold"
-                  Text="{Binding AudioSettings.PlaybackEngine.CurrentDeviceDescription.FriendlyName}"
+                  Text="{Binding Runtime.ActiveDevice.FriendlyName}"
                   TextWrapping="Wrap" />
 
                 <WrapPanel
@@ -306,52 +324,52 @@
                   <controls:StatBadge
                     Margin="0,0,10,0"
                     Label="{I18N {x:Static lang:SRKeys.Audio_SampleRate}}"
-                    Value="{Binding AudioSettings.PlaybackEngine.EngineWaveFormat.SampleRate, StringFormat='{}{0} Hz', FallbackValue='-'}" />
+                    Value="{Binding Runtime.PlaybackEngine.EngineWaveFormat.SampleRate, StringFormat='{}{0} Hz', FallbackValue='-'}" />
 
                   <!--  Latency (WASAPI)  -->
                   <controls:StatBadge
                     Margin="0,0,10,0"
-                    IsVisible="{Binding AudioSettings.PlaybackEngine.CurrentDeviceDescription.WavePlayerType, Converter={StaticResource EnumEqualityConverter}, ConverterParameter={x:Static audio:WavePlayerType.WASAPI}}"
+                    IsVisible="{Binding Runtime.ActiveDevice.WavePlayerType, Converter={StaticResource EnumEqualityConverter}, ConverterParameter={x:Static audio:WavePlayerType.WASAPI}}"
                     Label="{I18N {x:Static lang:SRKeys.Audio_Latency}}"
-                    Value="{Binding AudioSettings.PlaybackEngine.CurrentDeviceDescription.Latency, StringFormat='{}{0} ms'}" />
+                    Value="{Binding Runtime.ActiveDevice.Latency, StringFormat='{}{0} ms'}" />
 
                   <!--  Latency (DirectSound)  -->
                   <controls:StatBadge
                     Margin="0,0,10,0"
-                    IsVisible="{Binding AudioSettings.PlaybackEngine.CurrentDeviceDescription.WavePlayerType, Converter={StaticResource EnumEqualityConverter}, ConverterParameter={x:Static audio:WavePlayerType.DirectSound}}"
+                    IsVisible="{Binding Runtime.ActiveDevice.WavePlayerType, Converter={StaticResource EnumEqualityConverter}, ConverterParameter={x:Static audio:WavePlayerType.DirectSound}}"
                     Label="{I18N {x:Static lang:SRKeys.Audio_Latency}}"
-                    Value="{Binding AudioSettings.PlaybackEngine.CurrentDeviceDescription.Latency, StringFormat='{}{0} ms'}" />
+                    Value="{Binding Runtime.ActiveDevice.Latency, StringFormat='{}{0} ms'}" />
 
                   <!--  ASIO Buffer  -->
                   <controls:StatBadge
                     Margin="0,0,10,0"
-                    IsVisible="{Binding AudioSettings.PlaybackEngine.CurrentDeviceDescription.WavePlayerType, Converter={StaticResource EnumEqualityConverter}, ConverterParameter={x:Static audio:WavePlayerType.ASIO}}"
+                    IsVisible="{Binding Runtime.ActiveDevice.WavePlayerType, Converter={StaticResource EnumEqualityConverter}, ConverterParameter={x:Static audio:WavePlayerType.ASIO}}"
                     Label="{I18N {x:Static lang:SRKeys.Audio_AsioFrames}}"
                     ToolTip.Tip="{I18N {x:Static lang:SRKeys.Audio_AsioFramesHint}}"
-                    Value="{Binding AudioSettings.FramesPerBuffer}" />
+                    Value="{Binding Runtime.FramesPerBuffer}" />
 
                   <!--  ASIO Latency  -->
                   <controls:StatBadge
                     Margin="0,0,10,0"
-                    IsVisible="{Binding AudioSettings.PlaybackEngine.CurrentDeviceDescription.WavePlayerType, Converter={StaticResource EnumEqualityConverter}, ConverterParameter={x:Static audio:WavePlayerType.ASIO}}"
+                    IsVisible="{Binding Runtime.ActiveDevice.WavePlayerType, Converter={StaticResource EnumEqualityConverter}, ConverterParameter={x:Static audio:WavePlayerType.ASIO}}"
                     Label="{I18N {x:Static lang:SRKeys.Audio_Latency}}"
-                    Value="{Binding AudioSettings.AsioOutputLatency}" />
+                    Value="{Binding Runtime.AsioOutputLatency}" />
 
                   <!--  Exclusive Mode  -->
                   <controls:StatBadge
                     Margin="0,0,10,0"
-                    IsVisible="{Binding AudioSettings.PlaybackEngine.CurrentDeviceDescription.WavePlayerType, Converter={StaticResource EnumEqualityConverter}, ConverterParameter={x:Static audio:WavePlayerType.WASAPI}}"
+                    IsVisible="{Binding Runtime.ActiveDevice.WavePlayerType, Converter={StaticResource EnumEqualityConverter}, ConverterParameter={x:Static audio:WavePlayerType.WASAPI}}"
                     Label="{I18N {x:Static lang:SRKeys.Audio_Exclusive}}">
                     <controls:StatBadge.Value>
                       <Panel>
                         <TextBlock
                           FontWeight="DemiBold"
                           Foreground="{DynamicResource SukiPrimaryColor}"
-                          IsVisible="{Binding AudioSettings.PlaybackEngine.CurrentDeviceDescription.IsExclusive}"
+                          IsVisible="{Binding Runtime.ActiveDevice.IsExclusive}"
                           Text="{I18N {x:Static lang:SRKeys.Common_On}}" />
                         <TextBlock
                           FontWeight="DemiBold"
-                          IsVisible="{Binding AudioSettings.PlaybackEngine.CurrentDeviceDescription.IsExclusive, Converter={x:Static BoolConverters.Not}}"
+                          IsVisible="{Binding Runtime.ActiveDevice.IsExclusive, Converter={x:Static BoolConverters.Not}}"
                           Opacity="0.5"
                           Text="{I18N {x:Static lang:SRKeys.Common_Off}}" />
                       </Panel>
@@ -436,19 +454,19 @@
       <Grid
         ColumnDefinitions="*,*,*"
         ColumnSpacing="15"
-        IsVisible="{Binding AudioSettings.PlaybackEngine.CurrentDeviceDescription.WavePlayerType, Converter={StaticResource EnumEqualityConverter}, ConverterParameter={x:Static audio:WavePlayerType.ASIO}, FallbackValue=False}">
+        IsVisible="{Binding Runtime.ActiveDevice.WavePlayerType, Converter={StaticResource EnumEqualityConverter}, ConverterParameter={x:Static audio:WavePlayerType.ASIO}, FallbackValue=False}">
         <controls:StatBadge
           Label="{I18N {x:Static lang:SRKeys.Audio_AsioKey}}"
-          ToolTip.Tip="{Binding AudioSettings.AsioKeyDetails}"
-          Value="{Binding AudioSettings.AsioKeyTime}" />
+          ToolTip.Tip="{Binding Runtime.AsioKeyDetails}"
+          Value="{Binding Runtime.AsioKeyTime}" />
         <controls:StatBadge
           Grid.Column="1"
           Label="{I18N {x:Static lang:SRKeys.Audio_AsioRender}}"
-          Value="{Binding AudioSettings.AsioRenderTime}" />
+          Value="{Binding Runtime.AsioRenderTime}" />
         <controls:StatBadge
           Grid.Column="2"
           Label="{I18N {x:Static lang:SRKeys.Audio_AsioOverruns}}"
-          Value="{Binding AudioSettings.AsioOverruns}" />
+          Value="{Binding Runtime.AsioOverruns}" />
       </Grid>
     </StackPanel>
   </Grid>

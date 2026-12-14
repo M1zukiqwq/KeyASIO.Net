@@ -3,7 +3,6 @@ using KeyAsio.Application.Services;
 using KeyAsio.Application;
 using KeyAsio.Common;
 using KeyAsio.Configuration;
-using KeyAsio.Configuration.Serialization;
 using KeyAsio.Core.Audio;
 using KeyAsio.Core.Memory.Utils;
 using KeyAsio.Lang;
@@ -13,7 +12,6 @@ using KeyAsio.Utils;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Milki.Extensions.Configuration;
 using NLog.Extensions.Logging;
 using Sentry.Extensibility;
 using System.Diagnostics;
@@ -62,8 +60,8 @@ internal sealed class Program
             configFolder = appData;
         }
 
-        var appSettings = ConfigurationFactory.GetConfiguration<AppSettings>(
-            configFolder, "appsettings.yaml", MyYamlConfigurationConverter.Instance);
+        var persistence = AppSettingsPersistence.Load(Path.Combine(configFolder, "appsettings.yaml"));
+        var appSettings = persistence.Settings;
         Mutex? mutex = null;
         if (!appSettings.General.AllowMultipleInstance)
         {
@@ -137,7 +135,8 @@ internal sealed class Program
                 .AddSyncModule()
                 .AddApplicationModule()
                 .AddGuiModule()
-                .AddSingleton(appSettings))
+                .AddSingleton(appSettings)
+                .AddSingleton<IAppSettingsPersistence>(persistence))
             .Build();
 
         var processors = Host.Services.GetServices<ISentryEventProcessor>();
@@ -152,6 +151,7 @@ internal sealed class Program
         try
         {
             RuntimeInfo.CheckCoreClr(Host.Services.GetRequiredService<ILogger<RuntimeInfo>>());
+            Host.Services.GetRequiredService<ISyncPermissionDiagnostics>().LogStartupStatus();
 
             if (OperatingSystem.IsWindowsVersionAtLeast(8))
                 PowerThrottling.DisableThrottling();

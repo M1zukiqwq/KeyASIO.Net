@@ -1,313 +1,95 @@
 using System.ComponentModel;
-using System.Diagnostics;
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Controls.Notifications;
-using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using KeyAsio.Application.Localization;
+using KeyAsio.Configuration;
 using KeyAsio.Lang;
 using KeyAsio.Plugins.Contracts;
 using KeyAsio.Secrets;
 using KeyAsio.Services;
-using KeyAsio.Configuration;
-using KeyAsio.Configuration.Models;
-using KeyAsio.Application.Localization;
-using KeyAsio.Application.Models;
-using KeyAsio.Sync;
 using KeyAsio.Utils;
-using KeyAsio.ViewModels.Dialogs;
-using KeyAsio.Views.Dialogs;
-using Microsoft.Extensions.Logging;
 using SukiUI.Dialogs;
 using SukiUI.Toasts;
 
 namespace KeyAsio.ViewModels;
 
-[ObservableObject]
-public partial class MainWindowViewModel : IDisposable
+public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 {
-    public event Action? RequestShowWizard;
+    private readonly LanguageManager _language;
+    private readonly SettingsManager _settingsManager;
+    private bool _exiting;
 
-    private readonly ILogger<MainWindowViewModel> _logger;
-    private readonly PresetManager _presetManager;
-    private readonly PresetSelectionDialogViewModel _presetSelectionDialog;
-    private readonly PropertyChangedEventHandler _languageManagerPropertyChangedHandler;
-    private bool _isNavigating;
-    private bool _disposed;
-    [ObservableProperty]
-    private Control? _pluginUI;
-
-    public MainWindowViewModel()
+    public MainWindowViewModel(AppSettings settings, SettingsManager settingsManager,
+        DashboardViewModel dashboard, SyncModeViewModel syncMode, AudioSettingsViewModel audio,
+        SettingsPageViewModel preferences, AboutPageViewModel about, MixerViewModel mixer,
+        NavigationService navigation, ClientDialogs dialogs, ISukiDialogManager manager,
+        ISukiToastManager toasts, LanguageManager language, IPluginManager plugins)
     {
-        if (!Design.IsDesignMode)
-        {
-            throw new NotSupportedException();
-        }
-
-        DialogManager = new SukiDialogManager();
-        MainToastManager = new SukiToastManager();
-        AppSettings = new AppSettings();
-        AudioSettings = new AudioSettingsViewModel();
-        Shared = new ApplicationState(AppSettings);
-        SyncSession = new SyncSessionContext(AppSettings);
-        SyncDisplay = new SyncDisplayViewModel(SyncSession);
-
-        PluginManager = new PluginManagerViewModel(null!, AppSettings);
-        KeyBinding = new KeyBindingViewModel(null!, DialogManager, AppSettings, null!);
-
-        LanguageManager = new LanguageManager(null!);
-        _presetManager = new PresetManager(AppSettings);
-        _presetSelectionDialog = null!;
-
-        _logger = null!;
-        IsVerified = VerifyUtils.IsOfficialBuildUnsafe();
-#if DEBUG
-        IsDevelopment = true;
-#endif
-
-        _languageManagerPropertyChangedHandler = (_, args) =>
-        {
-            if (args.PropertyName == nameof(LanguageManager.SelectedLanguageItem))
-            {
-                OnPropertyChanged(nameof(WindowTitle));
-            }
-        };
-        LanguageManager.PropertyChanged += _languageManagerPropertyChangedHandler;
+        AppSettings = settings;
+        _settingsManager = settingsManager;
+        Dashboard = dashboard;
+        SyncMode = syncMode;
+        Audio = audio;
+        Preferences = preferences;
+        About = about;
+        Mixer = mixer;
+        Navigation = navigation;
+        Dialogs = dialogs;
+        DialogManager = manager;
+        MainToastManager = toasts;
+        _language = language;
+        _language.PropertyChanged += LanguageChanged;
+        PluginUI = plugins.GetAllPlugins().OfType<IUserInterfacePlugin>().FirstOrDefault()?.CreateView() as Control;
     }
 
-    public MainWindowViewModel(ILogger<MainWindowViewModel> logger,
-        AppSettings appSettings,
-        AudioSettingsViewModel audioSettingsViewModel,
-        ApplicationState sharedViewModel,
-        SyncSessionContext syncSession,
-        PluginManagerViewModel pluginManagerViewModel,
-        KeyBindingViewModel keyBindingViewModel,
-        ISukiDialogManager dialogManager,
-        ISukiToastManager toastManager,
-        LanguageManager languageManager,
-        PresetManager presetManager,
-        PresetSelectionDialogViewModel presetSelectionDialog,
-        IPluginManager pluginManager)
-    {
-        AppSettings = appSettings;
-        _logger = logger;
-        AudioSettings = audioSettingsViewModel;
-        Shared = sharedViewModel;
-        SyncSession = syncSession;
-        SyncDisplay = new SyncDisplayViewModel(SyncSession);
-
-        DialogManager = dialogManager;
-        MainToastManager = toastManager;
-        AudioSettings.ToastManager = MainToastManager;
-
-        PluginManager = pluginManagerViewModel;
-        KeyBinding = keyBindingViewModel;
-
-        LanguageManager = languageManager;
-        _presetManager = presetManager;
-        _presetSelectionDialog = presetSelectionDialog;
-        IsVerified = VerifyUtils.IsOfficialBuildUnsafe();
-#if DEBUG
-        IsDevelopment = true;
-#endif
-
-        _languageManagerPropertyChangedHandler = (_, args) =>
-        {
-            if (args.PropertyName == nameof(LanguageManager.SelectedLanguageItem))
-            {
-                OnPropertyChanged(nameof(WindowTitle));
-            }
-        };
-        LanguageManager.PropertyChanged += _languageManagerPropertyChangedHandler;
-
-        var uiPlugin = pluginManager.GetAllPlugins().OfType<IUserInterfacePlugin>().FirstOrDefault();
-        if (uiPlugin?.CreateView() is Control view)
-        {
-            PluginUI = view;
-        }
-    }
-
-    public LanguageManager LanguageManager { get; }
+    public AppSettings AppSettings { get; }
+    public DashboardViewModel Dashboard { get; }
+    public SyncModeViewModel SyncMode { get; }
+    public AudioSettingsViewModel Audio { get; }
+    public AudioRuntimeViewModel Runtime => Audio.Runtime;
+    public SettingsPageViewModel Preferences { get; }
+    public AboutPageViewModel About { get; }
+    public MixerViewModel Mixer { get; }
+    public NavigationService Navigation { get; }
+    public ClientDialogs Dialogs { get; }
     public ISukiDialogManager DialogManager { get; }
     public ISukiToastManager MainToastManager { get; }
-    public AppSettings AppSettings { get; }
-    public string AppVersion { get; } = AppVersionInfo.Current;
-    public AudioSettingsViewModel AudioSettings { get; }
-    public ApplicationState Shared { get; }
-    public SyncSessionContext SyncSession { get; }
-    public SyncDisplayViewModel SyncDisplay { get; }
-    public KeyBindingViewModel KeyBinding { get; }
-    public PluginManagerViewModel PluginManager { get; }
-    public AboutPageViewModel About { get; } = new();
-    public bool IsDevelopment { get; }
+    public Control? PluginUI { get; }
+    public string AppVersion => AppVersionInfo.Current;
+    public string WindowTitle => VerifyUtils.IsOfficialBuildUnsafe() ? SR.App_Title : $"{SR.App_Title} (Development Build)";
+    public bool IsExiting { get; private set; }
 
-    public string WindowTitle =>
-        (!IsVerified || IsDevelopment)
-            ? $"{SR.App_Title} (Development Build)"
-            : SR.App_Title;
+    [ObservableProperty] public partial int Hue { get; set; } = 150;
 
-    public SliderTailPlaybackBehavior[] SliderTailBehaviors { get; } = Enum.GetValues<SliderTailPlaybackBehavior>();
-    public AppTheme[] AvailableThemes { get; } = Enum.GetValues<AppTheme>();
-
-    [ObservableProperty]
-    public partial object? SelectedMenuItem { get; set; }
-
-    [ObservableProperty]
-    public partial bool IsVerified { get; set; }
-
-    partial void OnIsVerifiedChanged(bool value)
-    {
-        OnPropertyChanged(nameof(WindowTitle));
-    }
-
-    public object? SettingsPageItem { get; set; }
-    public object? AudioEnginePageItem { get; set; }
-
-    [ObservableProperty]
-    public partial bool IsExiting { get; set; }
-
-    [ObservableProperty]
-    public partial int Hue { get; set; } = 150;
+    private void LanguageChanged(object? sender, PropertyChangedEventArgs args) => OnPropertyChanged(nameof(WindowTitle));
 
     [RelayCommand]
-    public void OpenPresetSelection()
-    {
-        DialogManager.CreateDialog()
-            .WithTitle(SR.Preset_SelectionTitle)
-            .WithContent(new PresetSelectionDialog { DataContext = _presetSelectionDialog })
-            .TryShow();
-    }
+    private void ShowMainWindow() => WindowActivation.Show();
 
     [RelayCommand]
-    public void ShowMainWindow()
+    private async Task ExitApplication()
     {
-        if (Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-        {
-            desktop.MainWindow?.Show();
-            desktop.MainWindow?.Activate();
-            desktop.MainWindow?.Focus();
-        }
-    }
-
-    [RelayCommand]
-    public void ExitApplication()
-    {
-        IsExiting = true;
-        if (Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-        {
-            desktop.Shutdown();
-        }
-    }
-
-    [RelayCommand]
-    public void NavigateToSettings()
-    {
-        if (SettingsPageItem != null)
-        {
-            NavigateTo(SettingsPageItem);
-        }
-    }
-
-    [RelayCommand]
-    public void NavigateToAudioEngine()
-    {
-        if (AudioEnginePageItem != null)
-        {
-            NavigateTo(AudioEnginePageItem);
-        }
-    }
-
-    [RelayCommand]
-    public void ShowDeviceError()
-    {
-        if (AudioSettings.DeviceErrorMessage == null) return;
-
-        DialogManager.CreateDialog()
-            .WithTitle("Device Fault")
-            .WithContent(new ScrollViewer
-            {
-                Content = new SelectableTextBlock
-                {
-                    Text = AudioSettings.DeviceFullErrorMessage ?? AudioSettings.DeviceErrorMessage,
-                    TextWrapping = TextWrapping.Wrap,
-                    FontFamily = new FontFamily("Consolas")
-                },
-                MaxHeight = 300
-            })
-            .WithActionButton("OK", _ => { }, true)
-            .TryShow();
-    }
-
-    [RelayCommand]
-    public void OpenUrl(string url)
-    {
+        if (_exiting) return;
+        _exiting = true;
         try
         {
-            Process.Start(new ProcessStartInfo
+            if (Dialogs.HasDialog || Audio.HasUnsavedAudioChanges || Runtime.IsBusy) WindowActivation.Show();
+            if (Dialogs.HasDialog) Dialogs.Close();
+            await Preferences.PendingWizard;
+            await Runtime.PendingOperation;
+            if (!await Navigation.CanLeaveAsync()) return;
+            if (!await _settingsManager.FlushBeforeExitAsync())
             {
-                FileName = url,
-                UseShellExecute = true
-            });
+                WindowActivation.Show();
+                if (!await Dialogs.ConfirmExitWithoutSavingAsync()) return;
+                _settingsManager.DiscardPendingSave();
+            }
+            IsExiting = true;
+            AppExtensions.CurrentDesktop?.Shutdown();
         }
-        catch (Exception ex)
-        {
-            _logger?.LogError(ex, "Failed to open URL: {Url}", url);
-        }
+        finally { _exiting = false; }
     }
 
-    [RelayCommand]
-    public void OpenWizard()
-    {
-        RequestShowWizard?.Invoke();
-    }
-
-    partial void OnSelectedMenuItemChanging(object? oldValue, object? newValue)
-    {
-        if (_isNavigating) return;
-
-        // If we have unsaved changes and we are navigating away (newValue is different)
-        // We assume we are navigating away from AudioEnginePage because that's the only place modifying these settings.
-        if (!AudioSettings.HasUnsavedAudioChanges || newValue == null || oldValue == newValue) return;
-        _isNavigating = true;
-        SelectedMenuItem = oldValue;
-        _isNavigating = false;
-
-        DialogManager.CreateDialog()
-            .WithTitle("Unsaved Changes")
-            .WithContent("You have unsaved changes in Audio Engine settings.\nDo you want to save them before leaving?")
-            .OfType(NotificationType.Warning)
-            .WithActionButton("Save", async _ =>
-            {
-                await AudioSettings.ApplyAudioSettings();
-                NavigateTo(newValue);
-            }, true, classes: "")
-            .WithActionButton("Don't Save", _ =>
-            {
-                AudioSettings.DiscardAudioSettings();
-                NavigateTo(newValue);
-            }, true, classes: "")
-            .WithActionButton("Cancel", _ => { NavigateTo(oldValue); }, true)
-            .TryShow();
-    }
-
-    private void NavigateTo(object? page)
-    {
-        _isNavigating = true;
-        SelectedMenuItem = page;
-        _isNavigating = false;
-    }
-
-    public void Dispose()
-    {
-        if (_disposed) return;
-        _disposed = true;
-
-        LanguageManager.PropertyChanged -= _languageManagerPropertyChangedHandler;
-        SyncDisplay.Dispose();
-        PluginManager.Dispose();
-
-        GC.SuppressFinalize(this);
-    }
+    public void Dispose() => _language.PropertyChanged -= LanguageChanged;
 }

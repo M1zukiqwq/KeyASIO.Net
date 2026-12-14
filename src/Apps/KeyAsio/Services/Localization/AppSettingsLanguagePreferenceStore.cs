@@ -1,6 +1,5 @@
 using KeyAsio.Configuration;
 using KeyAsio.Application.Localization;
-using Milki.Extensions.Configuration;
 
 namespace KeyAsio.Services.Localization;
 
@@ -21,6 +20,5 @@ public sealed class AppSettingsLanguagePreferenceStore : ILanguagePreferenceStor
     public void SetLanguageCode(string languageCode)
     {
         _appSettings.General.Language = languageCode;
-        _appSettings.Save();
     }
 }

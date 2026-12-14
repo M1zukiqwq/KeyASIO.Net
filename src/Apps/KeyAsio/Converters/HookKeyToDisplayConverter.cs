@@ -11,6 +11,7 @@ public class HookKeyToDisplayConverter : IValueConverter
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         if (value is not HookKeys key) return value;
+        if (key == HookKeys.None) return "—";
         bool useString = false;
         if (targetType == typeof(object))
         {

@@ -28,4 +28,5 @@ public interface IPlaybackEngine : IMusicPlaybackSink, IDisposable
 
     void StartDevice(DeviceDescription? deviceDescription, WaveFormat? waveFormat = null);
     void StopDevice();
+    Task ShowAsioControlPanelAsync();
 }

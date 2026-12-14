@@ -4,21 +4,20 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
-using KeyAsio.Plugins.Contracts.Sync;
 using KeyAsio.ViewModels;
 
 namespace KeyAsio.Views.Pages;
 
 public partial class DashboardPage : UserControl
 {
-    private MainWindowViewModel? _viewModel;
+    private DashboardViewModel? _viewModel;
     private Window? _hostWindow;
     private readonly DispatcherTimer _timingTimer = new() { Interval = TimeSpan.FromSeconds(1) };
 
     public DashboardPage()
     {
         InitializeComponent();
-        _timingTimer.Tick += (_, _) => _viewModel?.AudioSettings.RefreshAsioTiming();
+        _timingTimer.Tick += (_, _) => _viewModel?.Runtime.RefreshAsioTiming();
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
@@ -58,7 +57,7 @@ public partial class DashboardPage : UserControl
         bool windowActive = _hostWindow == null || (_hostWindow.IsVisible && _hostWindow.WindowState != WindowState.Minimized);
         if (windowActive)
         {
-            _viewModel?.AudioSettings.RefreshAsioTiming();
+            _viewModel?.Runtime.RefreshAsioTiming();
             if (!_timingTimer.IsEnabled)
             {
                 _timingTimer.Start();
@@ -78,7 +77,7 @@ public partial class DashboardPage : UserControl
             _viewModel.PluginManager.PropertyChanged -= OnPluginManagerPropertyChanged;
         }
 
-        if (DataContext is MainWindowViewModel vm)
+        if (DataContext is DashboardViewModel vm)
         {
             _viewModel = vm;
             UpdateSwitchColor(vm.PluginManager.IsMixModeTagPro);
@@ -110,13 +109,4 @@ public partial class DashboardPage : UserControl
         }
     }
 
-    private void CbControlStatus_OnIsCheckedChanged(object? sender, RoutedEventArgs e)
-    {
-        if (_viewModel != null && sender is CheckBox checkBox)
-        {
-            _viewModel.SyncSession.OsuStatus = checkBox.IsChecked == true
-                ? OsuMemoryStatus.MainView
-                : OsuMemoryStatus.NotRunning;
-        }
-    }
 }

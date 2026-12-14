@@ -16,6 +16,7 @@ public static class OsuProcessFilter
     public const string LazerCompanyName = "ppy Pty Ltd";
 
     private const uint ProcessQueryLimitedInformation = 0x1000;
+    private const int ErrorAccessDenied = 5;
 
     private static readonly ConcurrentDictionary<string, (long LastWriteTicks, string? CompanyName)> s_companyNameCache =
         new(StringComparer.OrdinalIgnoreCase);
@@ -25,9 +26,7 @@ public static class OsuProcessFilter
         imagePath = null;
         try
         {
-            if (process.HasExited) return false;
-
-            if (TryQueryProcessImageAndArch(process.Id, out imagePath, out _) && !string.IsNullOrEmpty(imagePath))
+            if (TryQueryProcessImageAndArch(process.Id, out imagePath, out _, out _) && !string.IsNullOrEmpty(imagePath))
                 return true;
 
             var mainModule = process.MainModule;
@@ -45,10 +44,13 @@ public static class OsuProcessFilter
         return false;
     }
 
-    public static bool IsStableProcess(Process process, out string? imagePath)
+    public static bool IsStableProcess(Process process, out string? imagePath) =>
+        IsStableProcess(process, out imagePath, out _);
+
+    public static bool IsStableProcess(Process process, out string? imagePath, out bool accessDenied)
     {
         imagePath = null;
-        if (!TryGetProcessIdentity(process, out var path, out var isWow64) || string.IsNullOrEmpty(path) || !isWow64)
+        if (!TryGetProcessIdentity(process, out var path, out var isWow64, out accessDenied) || string.IsNullOrEmpty(path) || !isWow64)
             return false;
 
         if (!string.Equals(GetCachedCompanyName(path), StableCompanyName, StringComparison.Ordinal))
@@ -58,10 +60,13 @@ public static class OsuProcessFilter
         return true;
     }
 
-    public static bool IsLazerProcess(Process process, out string? imagePath)
+    public static bool IsLazerProcess(Process process, out string? imagePath) =>
+        IsLazerProcess(process, out imagePath, out _);
+
+    public static bool IsLazerProcess(Process process, out string? imagePath, out bool accessDenied)
     {
         imagePath = null;
-        if (!TryGetProcessIdentity(process, out var path, out var isWow64) || string.IsNullOrEmpty(path) || isWow64)
+        if (!TryGetProcessIdentity(process, out var path, out var isWow64, out accessDenied) || string.IsNullOrEmpty(path) || isWow64)
             return false;
 
         if (!string.Equals(GetCachedCompanyName(path), LazerCompanyName, StringComparison.Ordinal))
@@ -75,23 +80,48 @@ public static class OsuProcessFilter
     /// Finds the first running osu!stable process and disposes all non-matching handles.
     /// Caller owns the returned <see cref="Process"/>.
     /// </summary>
-    public static Process? FindRunningStableProcess(out string? executableDirectory)
+    public static Process? FindRunningStableProcess(out string? executableDirectory) =>
+        FindRunningStableProcess(out executableDirectory, out _, out _);
+
+    public static Process? FindRunningStableProcess(out string? executableDirectory, out int candidateId) =>
+        FindRunningStableProcess(out executableDirectory, out candidateId, out _);
+
+    public static Process? FindRunningStableProcess(
+        out string? executableDirectory,
+        out int candidateId,
+        out bool accessDenied)
     {
+        candidateId = 0;
         executableDirectory = null;
+        accessDenied = false;
+        int deniedCandidateId = 0;
         var processes = Process.GetProcessesByName(OsuProcessName);
         Process? matched = null;
 
         foreach (var proc in processes)
         {
-            if (matched == null && IsStableProcess(proc, out var imagePath) && !string.IsNullOrEmpty(imagePath))
+            if (candidateId == 0) candidateId = proc.Id;
+            bool procAccessDenied = false;
+            if (matched == null && IsStableProcess(proc, out var imagePath, out procAccessDenied) && !string.IsNullOrEmpty(imagePath))
             {
                 matched = proc;
                 executableDirectory = Path.GetDirectoryName(Path.GetFullPath(imagePath));
             }
             else
             {
+                if (matched == null && procAccessDenied && deniedCandidateId == 0)
+                {
+                    deniedCandidateId = proc.Id;
+                }
+
                 proc.Dispose();
             }
+        }
+
+        if (matched == null && deniedCandidateId != 0)
+        {
+            accessDenied = true;
+            candidateId = deniedCandidateId;
         }
 
         return matched;
@@ -101,41 +131,70 @@ public static class OsuProcessFilter
     /// Finds the first running osu!lazer process and disposes all non-matching handles.
     /// Caller owns the returned <see cref="Process"/>.
     /// </summary>
-    public static Process? FindRunningLazerProcess(out string? executableDirectory)
+    public static Process? FindRunningLazerProcess(out string? executableDirectory) =>
+        FindRunningLazerProcess(out executableDirectory, out _, out _);
+
+    public static Process? FindRunningLazerProcess(
+        out string? executableDirectory,
+        out int candidateId,
+        out bool accessDenied)
     {
+        candidateId = 0;
         executableDirectory = null;
+        accessDenied = false;
+        int deniedCandidateId = 0;
         var processes = Process.GetProcessesByName(OsuProcessName);
         Process? matched = null;
 
         foreach (var proc in processes)
         {
-            if (matched == null && IsLazerProcess(proc, out var imagePath) && !string.IsNullOrEmpty(imagePath))
+            if (candidateId == 0) candidateId = proc.Id;
+            bool procAccessDenied = false;
+            if (matched == null && IsLazerProcess(proc, out var imagePath, out procAccessDenied) && !string.IsNullOrEmpty(imagePath))
             {
                 matched = proc;
                 executableDirectory = Path.GetDirectoryName(Path.GetFullPath(imagePath));
             }
             else
             {
+                if (matched == null && procAccessDenied && deniedCandidateId == 0)
+                {
+                    deniedCandidateId = proc.Id;
+                }
+
                 proc.Dispose();
             }
+        }
+
+        if (matched == null && deniedCandidateId != 0)
+        {
+            accessDenied = true;
+            candidateId = deniedCandidateId;
         }
 
         return matched;
     }
 
-    private static bool TryGetProcessIdentity(Process process, out string? imagePath, out bool isWow64)
+    // HasExited requires permission to wait on the process. Identify the executable
+    // using the limited-information query first, before subscribing to exit events.
+    private static bool TryGetProcessIdentity(Process process, out string? imagePath, out bool isWow64, out bool accessDenied)
     {
         imagePath = null;
         isWow64 = false;
+        accessDenied = false;
 
         try
         {
-            if (process.HasExited) return false;
-
-            if (TryQueryProcessImageAndArch(process.Id, out imagePath, out isWow64) && !string.IsNullOrEmpty(imagePath))
+            if (TryQueryProcessImageAndArch(process.Id, out imagePath, out isWow64, out accessDenied) && !string.IsNullOrEmpty(imagePath))
                 return true;
         }
-        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or NotSupportedException)
+        catch (Win32Exception ex)
+        {
+            if (ex.NativeErrorCode == ErrorAccessDenied)
+                accessDenied = true;
+            return false;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException)
         {
             return false;
         }
@@ -168,23 +227,33 @@ public static class OsuProcessFilter
         }
     }
 
-    private static bool TryQueryProcessImageAndArch(int processId, out string? path, out bool isWow64)
+    private static bool TryQueryProcessImageAndArch(int processId, out string? path, out bool isWow64, out bool accessDenied)
     {
         path = null;
         isWow64 = false;
+        accessDenied = false;
         var handle = OpenProcess(ProcessQueryLimitedInformation, false, (uint)processId);
         if (handle == 0)
+        {
+            accessDenied = Marshal.GetLastWin32Error() == ErrorAccessDenied;
             return false;
+        }
 
         try
         {
             if (!IsWow64Process(handle, out isWow64))
+            {
+                accessDenied = Marshal.GetLastWin32Error() == ErrorAccessDenied;
                 return false;
+            }
 
             Span<char> buffer = stackalloc char[1024];
             uint size = (uint)buffer.Length;
             if (!QueryFullProcessImageNameW(handle, 0, ref MemoryMarshal.GetReference(buffer), ref size) || size == 0)
+            {
+                accessDenied = Marshal.GetLastWin32Error() == ErrorAccessDenied;
                 return false;
+            }
 
             path = new string(buffer[..(int)size]);
             return true;

@@ -4,6 +4,7 @@ namespace KeyAsio.Core.Audio;
 
 public interface IAudioDeviceManager : IDisposable
 {
+    event Action? AvailableDevicesChanged;
     Task<IReadOnlyList<DeviceDescription>> GetCachedAvailableDevicesAsync();
     void ClearCache();
 

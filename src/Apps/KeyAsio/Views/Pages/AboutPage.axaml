@@ -13,7 +13,7 @@
   x:Name="AboutRoot"
   d:DesignHeight="800"
   d:DesignWidth="1000"
-  x:DataType="vm:MainWindowViewModel"
+  x:DataType="vm:AboutPageViewModel"
   mc:Ignorable="d">
 
   <ScrollViewer>
@@ -44,7 +44,7 @@
                 <Button
                   Padding="8"
                   Classes="Flat"
-                  Command="{Binding About.OpenUrlCommand}"
+                  Command="{Binding OpenUrlCommand}"
                   CommandParameter="https://github.com/Milkitic/KeyASIO.Net">
                   <Button.Content>
                     <materialIcons:MaterialIcon
@@ -55,12 +55,12 @@
                 </Button>
                 <!--  Discord Button  -->
                 <Button
-                  Command="{Binding About.OpenUrlCommand}"
+                  Command="{Binding OpenUrlCommand}"
                   CommandParameter="https://discord.gg/rwwEbCECem"
                   Content="Join Discord"
                   IsVisible="{Binding !LanguageManager.IsChinese}" />
                 <Button
-                  Command="{Binding About.OpenUrlCommand}"
+                  Command="{Binding OpenUrlCommand}"
                   CommandParameter="https://qm.qq.com/q/yLvDSAjY6O"
                   Content="加入 QQ 群组"
                   IsVisible="{Binding LanguageManager.IsChinese}" />
@@ -105,7 +105,7 @@
       </suki:GlassCard>
 
       <ScrollViewer HorizontalScrollBarVisibility="Auto">
-        <ItemsControl ItemsSource="{Binding About.Projects}">
+        <ItemsControl ItemsSource="{Binding Projects}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
               <StackPanel Orientation="Horizontal" Spacing="15" />
@@ -117,7 +117,7 @@
                 Width="350"
                 Padding="15"
                 Classes="Surface"
-                Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).About.OpenUrlCommand}"
+                Command="{Binding $parent[UserControl].((vm:AboutPageViewModel)DataContext).OpenUrlCommand}"
                 CommandParameter="{Binding Url}"
                 Cursor="Hand"
                 IsInteractive="True">
@@ -201,7 +201,7 @@
           <controls:SupporterSphere
             HorizontalAlignment="Stretch"
             VerticalAlignment="Stretch"
-            ItemsSource="{Binding About.Supporters}" />
+            ItemsSource="{Binding Supporters}" />
 
           <TextBlock
             Margin="0,0,0,10"

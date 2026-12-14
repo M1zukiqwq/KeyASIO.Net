@@ -78,7 +78,6 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
 
     private readonly ILogger<SkinManager> _logger;
     private readonly AppSettings _appSettings;
-    private readonly IAppSettingsPersistence _settingsPersistence;
     private readonly AudioCacheManager _audioCacheManager;
     private readonly IApplicationDispatcher _dispatcher;
     private readonly ApplicationState _sharedViewModel;
@@ -109,7 +108,6 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
     private GameClientType _lastKnownClientType = GameClientType.Stable;
 
     public SkinManager(IApplicationDispatcher dispatcher,
-        IAppSettingsPersistence settingsPersistence,
         ILogger<SkinManager> logger,
         AppSettings appSettings,
         AudioCacheManager audioCacheManager,
@@ -120,7 +118,6 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
     {
         _logger = logger;
         _appSettings = appSettings;
-        _settingsPersistence = settingsPersistence;
         _audioCacheManager = audioCacheManager;
         _dispatcher = dispatcher;
         _sharedViewModel = sharedViewModel;
@@ -461,10 +458,7 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
         {
             await _dispatcher.InvokeAsync(() =>
             {
-                _sharedViewModel.Skins.Clear();
-                _sharedViewModel.Skins.Add(SkinDescription.Internal);
-                _skinSelectionPreferences.ApplyProgrammaticSelection(
-                    () => _sharedViewModel.SelectedSkin = SkinDescription.Internal);
+                ReplaceSkins([SkinDescription.Internal], SkinDescription.Internal);
                 foreach (var key in _stableDefaultResources.Keys)
                 {
                     _stableDefaultResources[key] = Array.Empty<byte>();
@@ -486,7 +480,6 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
             if (OsuLocator.FindFromRegistry() is { } path)
             {
                 _appSettings.Paths.OsuFolderPath = path;
-                _settingsPersistence.Save();
             }
         }
         catch (Exception ex)
@@ -664,14 +657,6 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
             return;
         }
 
-        var selectedName = _skinSelectionPreferences.Get(clientType);
-        var targetSkin = clientType == GameClientType.Lazer
-            ? newSkinList.FirstOrDefault(k => k.Folder == selectedName)
-              // Compatibility with selections saved by older versions.
-              ?? newSkinList.FirstOrDefault(k => k.FolderName == selectedName)
-            : newSkinList.FirstOrDefault(k => k.FolderName == selectedName);
-        targetSkin ??= SkinDescription.Internal;
-
         await _dispatcher.InvokeAsync(() =>
         {
             if (token.IsCancellationRequested || _syncSessionContext.ClientType != clientType)
@@ -679,24 +664,25 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
                 return;
             }
 
-            _sharedViewModel.Skins.Clear();
-            var syncContextNamespace = SynchronizationContext.Current?.GetType().Namespace;
-            if (syncContextNamespace == "System.Windows.Threading")
-            {
-                foreach (var skinDescription in newSkinList)
-                {
-                    _sharedViewModel.Skins.Add(skinDescription);
-                }
-            }
-            else
-            {
-                _sharedViewModel.Skins.AddRange(newSkinList);
-            }
+            var selectedName = _skinSelectionPreferences.Get(clientType);
+            var targetSkin = clientType == GameClientType.Lazer
+                ? newSkinList.FirstOrDefault(k => k.Folder == selectedName)
+                  // Compatibility with selections saved by older versions.
+                  ?? newSkinList.FirstOrDefault(k => k.FolderName == selectedName)
+                : newSkinList.FirstOrDefault(k => k.FolderName == selectedName);
+            targetSkin ??= SkinDescription.Internal;
+            ReplaceSkins(newSkinList, targetSkin);
+        });
+    }
 
-            // Falling back while an IPC skin list is still loading must not replace
-            // the user's per-client preference with the internal skin.
-            _skinSelectionPreferences.ApplyProgrammaticSelection(
-                () => _sharedViewModel.SelectedSkin = targetSkin);
+    private void ReplaceSkins(List<SkinDescription> skins, SkinDescription selection)
+    {
+        // Clearing ItemsSource synchronously writes null back through ComboBox.SelectedItem.
+        _skinSelectionPreferences.ApplyProgrammaticSelection(() =>
+        {
+            _sharedViewModel.Skins.Clear();
+            _sharedViewModel.Skins.AddRange(skins);
+            _sharedViewModel.SelectedSkin = selection;
         });
     }
 

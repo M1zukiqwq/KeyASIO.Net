@@ -739,4 +739,321 @@ You can change option later.</value>
   <data name="Wizard_SubTitle" xml:space="preserve">
     <value>Configure KeyASIO in just a few steps.</value>
   </data>
+  <data name="SaveFailed" xml:space="preserve">
+    <value>Could not save settings</value>
+  </data>
+  <data name="Retry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="RollbackFailed" xml:space="preserve">
+    <value>Could not restore the previous output. {0}</value>
+  </data>
+  <data name="DeviceFault" xml:space="preserve">
+    <value>Audio output error</value>
+  </data>
+  <data name="AudioConflict" xml:space="preserve">
+    <value>The saved output has changed. Discard your draft to load it before editing again.</value>
+  </data>
+  <data name="DeviceLoadFailed" xml:space="preserve">
+    <value>Could not list devices. Refresh to try again.</value>
+  </data>
+  <data name="DeviceOffline" xml:space="preserve">
+    <value>The selected device is offline. Reconnect and refresh, or select a different output.</value>
+  </data>
+  <data name="SelectOutput" xml:space="preserve">
+    <value>Select an available output device.</value>
+  </data>
+  <data name="RefreshDevices" xml:space="preserve">
+    <value>Refresh devices</value>
+  </data>
+  <data name="UnsavedTitle" xml:space="preserve">
+    <value>Unsaved audio changes</value>
+  </data>
+  <data name="UnsavedPrompt" xml:space="preserve">
+    <value>Apply your changes before leaving?</value>
+  </data>
+  <data name="NextLaunch" xml:space="preserve">
+    <value>Takes effect on the next launch.</value>
+  </data>
+  <data name="NextBeatmap" xml:space="preserve">
+    <value>Takes effect when the next beatmap loads.</value>
+  </data>
+  <data name="Preview" xml:space="preserve">
+    <value>Previewing audio</value>
+  </data>
+  <data name="EditColumns" xml:space="preserve">
+    <value>Assign one unique key to each of the {0} columns, from left to right.</value>
+  </data>
+  <data name="GameFound" xml:space="preserve">
+    <value>Game folder found at {0}</value>
+  </data>
+  <data name="ScanningGame" xml:space="preserve">
+    <value>Looking for osu!… You can also select osu!.exe manually.</value>
+  </data>
+  <data name="BrowseGame" xml:space="preserve">
+    <value>Select osu!.exe in the game folder.</value>
+  </data>
+  <data name="PreviewFailed" xml:space="preserve">
+    <value>Audio setup failed. {0}</value>
+  </data>
+  <data name="StartingOutput" xml:space="preserve">
+    <value>Starting audio output…</value>
+  </data>
+  <data name="OutputReady" xml:space="preserve">
+    <value>Output ready for testing</value>
+  </data>
+  <data name="SoftwareInstructions" xml:space="preserve">
+    <value>Set osu! to use the virtual audio device. Open song select and press a key to check music and hitsounds.</value>
+  </data>
+  <data name="SharedInstructions" xml:space="preserve">
+    <value>Keep osu! on this device. Try a global offset of about -40 ms and play a beatmap in Auto to check music and hitsounds.</value>
+  </data>
+  <data name="SeparateInstructions" xml:space="preserve">
+    <value>Keep osu! on the working output. Play in Auto to check both devices. Use an external mixer if you need both signals in one pair of headphones.</value>
+  </data>
+  <data name="NoSecondOutput" xml:space="preserve">
+    <value>Only one playback device was detected and it cannot play both streams.</value>
+  </data>
+  <data name="NoAlternativeOutput" xml:space="preserve">
+    <value>No other device could play music from osu!.</value>
+  </data>
+  <data name="LinkFailed" xml:space="preserve">
+    <value>Could not open link</value>
+  </data>
+  <data name="NoVirtualDriver" xml:space="preserve">
+    <value>No virtual device detected. Install a virtual audio driver to use software mixing.</value>
+  </data>
+  <data name="NoAsio" xml:space="preserve">
+    <value>No ASIO drivers found. Try WASAPI exclusive mode.</value>
+  </data>
+  <data name="NoWasapi" xml:space="preserve">
+    <value>No WASAPI outputs available. Try ASIO or ProMix.</value>
+  </data>
+  <data name="ConnectGame" xml:space="preserve">
+    <value>Connect osu!</value>
+  </data>
+  <data name="GameStatus" xml:space="preserve">
+    <value>Game connection</value>
+  </data>
+  <data name="ChooseGame" xml:space="preserve">
+    <value>Browse</value>
+  </data>
+  <data name="AutoSkinHint" xml:space="preserve">
+    <value>Use the hitsounds from your in-game skin.</value>
+  </data>
+  <data name="ChooseMode" xml:space="preserve">
+    <value>Choose an audio mode</value>
+  </data>
+  <data name="ProMixMode" xml:space="preserve">
+    <value>ProMix</value>
+  </data>
+  <data name="ProMixHint" xml:space="preserve">
+    <value>Recommended for headphones or speakers. Set up with one click.</value>
+  </data>
+  <data name="MissingProMix" xml:space="preserve">
+    <value>Software mixing requires the ProMix plugin.</value>
+  </data>
+  <data name="ProMixTrial" xml:space="preserve">
+    <value>Includes a ProMix trial</value>
+  </data>
+  <data name="PluginMissing" xml:space="preserve">
+    <value>Plugin missing</value>
+  </data>
+  <data name="ManualMode" xml:space="preserve">
+    <value>Manual setup</value>
+  </data>
+  <data name="ManualHint" xml:space="preserve">
+    <value>Use separate outputs for osu! and KeyASIO with an audio interface or mixer.</value>
+  </data>
+  <data name="ManualDevice" xml:space="preserve">
+    <value>Choose an output</value>
+  </data>
+  <data name="PlayFirst" xml:space="preserve">
+    <value>Start playing music in osu!</value>
+  </data>
+  <data name="PlayFirstHint" xml:space="preserve">
+    <value>Keep music playing in song select or on the main menu. Choose an exclusive output below.</value>
+  </data>
+  <data name="OutputType" xml:space="preserve">
+    <value>Output type</value>
+  </data>
+  <data name="ExclusiveOutput" xml:space="preserve">
+    <value>ASIO or WASAPI exclusive</value>
+  </data>
+  <data name="ClientOutput" xml:space="preserve">
+    <value>KeyASIO output</value>
+  </data>
+  <data name="ClientExclusive" xml:space="preserve">
+    <value>KeyASIO will take exclusive control of this device.</value>
+  </data>
+  <data name="TestDrum" xml:space="preserve">
+    <value>A snare will play once per second to test exclusive mode.</value>
+  </data>
+  <data name="CheckDevice" xml:space="preserve">
+    <value>Check the output</value>
+  </data>
+  <data name="PlayingDrum" xml:space="preserve">
+    <value>Playing a test snare</value>
+  </data>
+  <data name="ExclusiveReady" xml:space="preserve">
+    <value>KeyASIO has exclusive control of this output.</value>
+  </data>
+  <data name="ChooseSame" xml:space="preserve">
+    <value>Select the same device in the osu! audio settings.</value>
+  </data>
+  <data name="HearMusic" xml:space="preserve">
+    <value>Can you still hear music in osu!?</value>
+  </data>
+  <data name="MusicSilent" xml:space="preserve">
+    <value>No music</value>
+  </data>
+  <data name="MusicAudible" xml:space="preserve">
+    <value>I hear music</value>
+  </data>
+  <data name="ChangeGameOutput" xml:space="preserve">
+    <value>Change the osu! output</value>
+  </data>
+  <data name="TryAnother" xml:space="preserve">
+    <value>This device cannot play both streams. Switch osu! to another output.</value>
+  </data>
+  <data name="TryAnotherHint" xml:space="preserve">
+    <value>Try other outputs in osu!, such as a monitor or USB speakers, until you hear music.</value>
+  </data>
+  <data name="DrumContinues" xml:space="preserve">
+    <value>The test snare will keep playing while you try other devices.</value>
+  </data>
+  <data name="FoundOutput" xml:space="preserve">
+    <value>I found a working output</value>
+  </data>
+  <data name="AllSilent" xml:space="preserve">
+    <value>None worked</value>
+  </data>
+  <data name="PreferProMix" xml:space="preserve">
+    <value>Use ProMix instead</value>
+  </data>
+  <data name="SuggestProMix" xml:space="preserve">
+    <value>We recommend ProMix</value>
+  </data>
+  <data name="InstallProMix" xml:space="preserve">
+    <value>Install the ProMix plugin and run setup again.</value>
+  </data>
+  <data name="ReselectDevice" xml:space="preserve">
+    <value>Choose another device</value>
+  </data>
+  <data name="UseProMix" xml:space="preserve">
+    <value>Switch to ProMix</value>
+  </data>
+  <data name="SetupProMix" xml:space="preserve">
+    <value>Set up software mixing</value>
+  </data>
+  <data name="VirtualStatus" xml:space="preserve">
+    <value>Virtual driver status</value>
+  </data>
+  <data name="DownloadDriver" xml:space="preserve">
+    <value>Download</value>
+  </data>
+  <data name="RefreshDriver" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="PhysicalOutput" xml:space="preserve">
+    <value>Physical output</value>
+  </data>
+  <data name="PhysicalHint" xml:space="preserve">
+    <value>The headphones or speakers you will listen through</value>
+  </data>
+  <data name="GameInstructions" xml:space="preserve">
+    <value>Set up osu!</value>
+  </data>
+  <data name="ChooseCable" xml:space="preserve">
+    <value>In osu!, select VB-Audio Cable as the output device.</value>
+  </data>
+  <data name="ValidationHint" xml:space="preserve">
+    <value>Go back to choose a different device, or retry.</value>
+  </data>
+  <data name="ExitPrompt" xml:space="preserve">
+    <value>Your latest settings could not be saved. Exit and lose these changes?</value>
+  </data>
+  <data name="ExitWithoutSaving" xml:space="preserve">
+    <value>Exit without saving</value>
+  </data>
+  <data name="DeviceApplyHint" xml:space="preserve">
+    <value>Applying restarts the audio output.</value>
+  </data>
+  <data name="PlaybackRestored" xml:space="preserve">
+    <value>The previous output has been restored.</value>
+  </data>
+  <data name="AudioBusy" xml:space="preserve">
+    <value>Wait for the audio operation to finish.</value>
+  </data>
+  <data name="LatencyHint" xml:space="preserve">
+    <value>WASAPI shared allows 0 ms for automatic buffering. Use at least 3 ms in exclusive mode. DirectSound requires a positive value.</value>
+  </data>
+  <data name="TestOutput" xml:space="preserve">
+    <value>Test output</value>
+  </data>
+  <data name="WaitingForSync" xml:space="preserve">
+    <value>SYNC PENDING</value>
+  </data>
+  <data name="SyncPermissionStatus" xml:space="preserve">
+    <value>PERMISSION</value>
+  </data>
+  <data name="SyncPermissionHowToFix" xml:space="preserve">
+    <value>How to fix</value>
+  </data>
+  <data name="SyncPermissionCopyCommand" xml:space="preserve">
+    <value>Copy command</value>
+  </data>
+  <data name="SyncPermissionCommandCopied" xml:space="preserve">
+    <value>Repair command copied to clipboard.</value>
+  </data>
+  <data name="SyncPermissionOpenFolder" xml:space="preserve">
+    <value>Open folder</value>
+  </data>
+  <data name="SyncPermissionCommandLabel" xml:space="preserve">
+    <value>Repair command (Command Prompt / PowerShell):</value>
+  </data>
+  <data name="SyncPermissionLowIntegrityTitle" xml:space="preserve">
+    <value>Restricted permissions (Low Integrity)</value>
+  </data>
+  <data name="SyncPermissionLowIntegritySummary" xml:space="preserve">
+    <value>KeyASIO cannot detect osu! or save settings while running under Low integrity.</value>
+  </data>
+  <data name="SyncPermissionLowIntegrityToast" xml:space="preserve">
+    <value>KeyASIO is running at Low integrity and cannot detect osu!.</value>
+  </data>
+  <data name="SyncPermissionLowIntegrityBody" xml:space="preserve">
+    <value>KeyASIO is currently running with Windows {0} integrity. Windows Mandatory Integrity Control prevents Low-integrity apps from reading normal (Medium) osu! memory and writing settings to AppData.</value>
+  </data>
+  <data name="SyncPermissionCurrentFolder" xml:space="preserve">
+    <value>Current folder: {0}</value>
+  </data>
+  <data name="SyncPermissionInheritedRoot" xml:space="preserve">
+    <value>Detected inherited Low integrity label from ancestor folder: {0}</value>
+  </data>
+  <data name="SyncPermissionLowIntegritySteps" xml:space="preserve">
+    <value>How to fix:
+1. Move the KeyASIO folder to a normal directory (for example D:\KeyASIO or C:\KeyASIO) and restart KeyASIO.
+2. Or open Command Prompt / PowerShell, run the command below to restore Medium integrity, then restart KeyASIO.</value>
+  </data>
+  <data name="SyncPermissionLowIntegrityRootNote" xml:space="preserve">
+    <value>Tip: To stop newly created files in the parent folder from inheriting Low integrity, you can also run:
+{0}</value>
+  </data>
+  <data name="SyncPermissionLowIntegritySandboxNote" xml:space="preserve">
+    <value>If KeyASIO was launched from a sandbox or restricted launcher, close it and launch KeyASIO.exe directly from File Explorer.</value>
+  </data>
+  <data name="SyncPermissionAccessDeniedTitle" xml:space="preserve">
+    <value>Cannot access osu! process</value>
+  </data>
+  <data name="SyncPermissionAccessDeniedSummary" xml:space="preserve">
+    <value>Detected osu! (PID {0}), but Windows denied process access.</value>
+  </data>
+  <data name="SyncPermissionAccessDeniedBody" xml:space="preserve">
+    <value>KeyASIO detected osu! (PID {0}), but Windows denied access (ERROR_ACCESS_DENIED) when reading its process information or memory.
+
+How to fix:
+1. Check whether osu! is set to "Run this program as an administrator". Turning that off and running both osu! and KeyASIO as a normal user is recommended.
+2. If osu! must run as Administrator, run KeyASIO as Administrator as well so their privilege levels match.
+3. Check if antivirus, firewall, or sandbox software is blocking KeyASIO from reading osu! and add an exclusion if needed.</value>
+  </data>
 </root>

@@ -93,17 +93,20 @@ public class PlayingState : IGameState
 
         // Memory-polled interpolated clocks (both stable and lazer) can correct backwards after a delayed scan.
         // Only a rewind of the underlying game clock should clear playing sounds and re-arm hit objects.
-        var rewind = prevMs > currMs;
         var memoryTime = ctx.BaseMemoryTime;
         var previous = _lastMemoryTime ?? memoryTime;
+        var rewind = prevMs > currMs;
         // Remember the high-water mark if the scan advances between the two clock reads.
         if (_lastMemoryTime.HasValue) rewind &= memoryTime < previous;
+        // The sync loop advances prevMs even while IsStarted is false. A multiplayer
+        // countdown can therefore already be at zero on both sides of the first tick.
+        else if (ctx.ClientType == GameClientType.Stable)
+            rewind |= memoryTime < _gameplaySessionManager.InitialMemoryTime;
         _lastMemoryTime = rewind ? memoryTime : Math.Max(previous, memoryTime);
-        var resetTime = memoryTime;
 
         if (rewind)
         {
-            OnRetry(resetTime, ctx.PlaybackRate);
+            OnRetry(memoryTime, ctx.PlaybackRate);
             return;
         }
 

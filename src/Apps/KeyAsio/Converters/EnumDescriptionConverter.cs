@@ -13,7 +13,7 @@ public class EnumDescriptionConverter : IValueConverter, IMultiValueConverter
     {
         if (value is Enum enumValue)
         {
-            var field = value.GetType().GetField(value.ToString());
+            var field = enumValue.GetType().GetField(enumValue.ToString());
             if (field != null)
             {
                 var attributes = field.GetCustomAttributes(typeof(DescriptionAttribute), false);

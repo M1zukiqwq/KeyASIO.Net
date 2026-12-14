@@ -30,8 +30,12 @@ public partial class AboutPageViewModel : ViewModelBase
 
     private int _supportersLoadStarted;
 
-    public AboutPageViewModel()
+    public Application.Localization.LanguageManager LanguageManager { get; }
+    public string AppVersion => Utils.AppVersionInfo.Current;
+
+    public AboutPageViewModel(Application.Localization.LanguageManager language)
     {
+        LanguageManager = language;
         Projects.Add(new ProjectItem("Osu-Player",
             "A multifunctional media player for osu and osuer. Modern interface with WPF.",
             "https://github.com/Milkitic/Osu-Player"));

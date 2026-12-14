@@ -21,7 +21,6 @@ public static class DependencyInjectionExtensions
     public static IServiceCollection AddGuiModule(this IServiceCollection services)
     {
         services.AddSingleton<ApplicationState>();
-        services.AddSingleton<IAppSettingsPersistence, AppSettingsPersistence>();
         services.AddSingleton<IPlaybackRuntimeState>(static provider =>
             provider.GetRequiredService<ApplicationState>());
 
@@ -39,6 +38,25 @@ public static class DependencyInjectionExtensions
         services.AddSingleton<PresetManager>();
         services.AddSingleton<IAudioDeviceOperationCoordinator, AudioDeviceOperationCoordinator>();
         services.AddTransient<IWizardTestSoundService, WizardTestSoundService>();
+
+        services.AddSingleton<ISyncPermissionDiagnostics, SyncPermissionDiagnostics>();
+        services.AddSingleton<ClientDialogs>();
+        services.AddSingleton<NavigationService>();
+        services.AddSingleton<AudioRuntimeViewModel>();
+        services.AddSingleton<SyncDisplayViewModel>();
+        services.AddSingleton<DashboardViewModel>();
+        services.AddSingleton<SyncModeViewModel>();
+        services.AddSingleton<MixerViewModel>();
+        services.AddSingleton<AboutPageViewModel>();
+        services.AddSingleton<SettingsPageViewModel>();
+        services.AddSingleton<Func<PresetSelectionDialogViewModel>>(provider =>
+            provider.GetRequiredService<PresetSelectionDialogViewModel>);
+        services.AddSingleton<Func<WizardSession>>(provider => () =>
+        {
+            var scope = provider.CreateScope();
+            try { return new WizardSession(scope.ServiceProvider.GetRequiredService<WizardViewModel>(), scope); }
+            catch { scope.Dispose(); throw; }
+        });
 
         services.AddTransient<MainWindow>();
         services.AddTransient<MainWindowViewModel>();
