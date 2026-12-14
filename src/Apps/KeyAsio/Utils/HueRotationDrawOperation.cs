@@ -1,4 +1,5 @@
-﻿using Avalonia;
+﻿using System.Collections.Concurrent;
+using Avalonia;
 using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Rendering.SceneGraph;
@@ -9,19 +10,25 @@ namespace KeyAsio.Utils;
 
 public static class SkiaColorMatrixUtils
 {
+    private static readonly ConcurrentDictionary<int, SKColorFilter> s_hueFilterCache = new();
+
+    public static SKColorFilter GetOrCreateHueFilter(float angleDegrees)
+    {
+        // Quantize to 0.1 degree so dynamic angles stay bounded while exact preset hues hit cache immediately.
+        int key = (int)MathF.Round(angleDegrees * 10f);
+        return s_hueFilterCache.GetOrAdd(key, static k => CreateHueFilter(k / 10f));
+    }
+
     public static SKColorFilter CreateHueFilter(float angleDegrees)
     {
-        // 将角度转为弧度
         double angleRad = Math.PI * angleDegrees / 180.0;
         float cosA = (float)Math.Cos(angleRad);
         float sinA = (float)Math.Sin(angleRad);
 
-        // 亮度系数 (Luma coefficients)
         const float lumR = 0.213f;
         const float lumG = 0.715f;
         const float lumB = 0.072f;
 
-        // 构建 Hue 旋转矩阵
         float[] matrix =
         [
             lumR + cosA * (1 - lumR) + sinA * (-lumR),    lumG + cosA * (-lumG) + sinA * (-lumG),   lumB + cosA * (-lumB) + sinA * (1 - lumB), 0, 0,
@@ -49,11 +56,15 @@ public class HueRotationDrawOperation : ICustomDrawOperation
 
     public Rect Bounds => _bounds;
 
-    public void Dispose() { /* 无需释放，SKPicture 由外部管理 */ }
+    public void Dispose() { /* SKPicture and cached SKColorFilter are externally owned */ }
 
     public bool HitTest(Point p) => _bounds.Contains(p);
 
-    public bool Equals(ICustomDrawOperation? other) => false;
+    public bool Equals(ICustomDrawOperation? other) =>
+        other is HueRotationDrawOperation op &&
+        ReferenceEquals(_picture, op._picture) &&
+        _hueAngle.Equals(op._hueAngle) &&
+        _bounds.Equals(op._bounds);
 
     public void Render(ImmediateDrawingContext context)
     {
@@ -65,12 +76,10 @@ public class HueRotationDrawOperation : ICustomDrawOperation
 
         int count = canvas.Save();
 
-
         try
         {
             using var paint = new SKPaint();
-            paint.ColorFilter = SkiaColorMatrixUtils.CreateHueFilter(_hueAngle);
-            //paint.IsAntialias = true;
+            paint.ColorFilter = SkiaColorMatrixUtils.GetOrCreateHueFilter(_hueAngle);
 
             canvas.DrawPicture(_picture, paint);
         }

@@ -148,9 +148,7 @@ internal static class LazerBootstrapper
     }
 
     private static bool IsAlreadyRegistered(LazerSchema s, ulong mt)
-        => s.ScreensByMT.ContainsKey(mt) || s.ModsByMT.ContainsKey(mt) || s.ClocksByMT.ContainsKey(mt) ||
-           s.CollectionsByMT.ContainsKey(mt) || s.BindablesByMT.ContainsKey(mt) || s.StoragesByMT.ContainsKey(mt) ||
-           s.KnownUninterestingMTs.Contains(mt);
+        => s.ResolvedMethodTables.Contains(mt) || s.KnownUninterestingMTs.Contains(mt);
 
     private static void RegisterInitialLiveConcreteTypes(
         ProcessMemoryReader64 rpm, CoreClrMetadataSession session, LazerSchema schema, ulong gameAddr)
@@ -612,6 +610,11 @@ internal static class LazerBootstrapper
             schema.SkinInfoNameOffset = session.ResolveFieldOffset(mt, "<Name>k__BackingField");
             schema.SkinInfoFilesOffset = session.ResolveFieldOffset(mt, "<Files>k__BackingField");
             matched = true;
+        }
+
+        if (matched)
+        {
+            schema.ResolvedMethodTables.Add(mt);
         }
 
         return matched;

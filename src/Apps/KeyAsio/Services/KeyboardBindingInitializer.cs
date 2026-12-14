@@ -49,7 +49,12 @@ public class KeyboardBindingInitializer
     private readonly OsuAudioFileCache _osuAudioFileCache = new();
 
     private CachedAudio? _cachedKeyOnlyAudio;
-    private string? _cachedKeyOnlyAudioKey;
+    private string? _cachedKeyOnlySkinFolder;
+    private string? _cachedKeyOnlySkinFolderName;
+    private string? _cachedKeyOnlyStableSkinName;
+    private string? _cachedKeyOnlyOsuFolder;
+    private int _cachedKeyOnlySampleRate;
+    private int _cachedKeyOnlyChannels;
 
     public KeyboardBindingInitializer(
         ILogger<KeyboardBindingInitializer> logger,
@@ -74,7 +79,19 @@ public class KeyboardBindingInitializer
     public void Setup()
     {
         _appSettings.Input.PropertyChanged += Input_PropertyChanged;
+        _skinManager.ResourcesChanged += InvalidateKeyOnlyAudioCache;
         RecreateKeyboardHook();
+    }
+
+    private void InvalidateKeyOnlyAudioCache()
+    {
+        _cachedKeyOnlyAudio = null;
+        _cachedKeyOnlySkinFolder = null;
+        _cachedKeyOnlySkinFolderName = null;
+        _cachedKeyOnlyStableSkinName = null;
+        _cachedKeyOnlyOsuFolder = null;
+        _cachedKeyOnlySampleRate = 0;
+        _cachedKeyOnlyChannels = 0;
     }
 
     public void RegisterKeys(IEnumerable<HookKeys> keys)
@@ -221,13 +238,25 @@ public class KeyboardBindingInitializer
         var waveFormat = _playbackEngine.EngineWaveFormat;
         const string sampleName = "soft-hitnormal";
 
-        string? cacheKey = null;
-        CachedAudio? cachedAudio = null;
-
         var selectedSkin = _sharedViewModel.SelectedSkin;
         var selectedSkinName = _appSettings.Paths.SelectedSkinNameStable;
         var osuFolder = _appSettings.Paths.OsuFolderPath;
         var skinFolder = selectedSkin?.Folder ?? "";
+        var skinFolderName = selectedSkin?.FolderName;
+
+        if (_cachedKeyOnlyAudio != null &&
+            _cachedKeyOnlySampleRate == waveFormat.SampleRate &&
+            _cachedKeyOnlyChannels == waveFormat.Channels &&
+            string.Equals(_cachedKeyOnlySkinFolder, skinFolder, StringComparison.Ordinal) &&
+            string.Equals(_cachedKeyOnlySkinFolderName, skinFolderName, StringComparison.Ordinal) &&
+            string.Equals(_cachedKeyOnlyStableSkinName, selectedSkinName, StringComparison.Ordinal) &&
+            string.Equals(_cachedKeyOnlyOsuFolder, osuFolder, StringComparison.Ordinal))
+        {
+            return _cachedKeyOnlyAudio;
+        }
+
+        string? cacheKey = null;
+        CachedAudio? cachedAudio = null;
 
         if (selectedSkin != null &&
             !string.Equals(selectedSkin.FolderName, SkinDescription.Internal.FolderName, StringComparison.OrdinalIgnoreCase))
@@ -244,7 +273,7 @@ public class KeyboardBindingInitializer
                 cachedAudio = TryLoadClassicAudio(waveFormat, out cacheKey);
             }
             // Stable custom skin
-            else if (!string.IsNullOrWhiteSpace(osuFolder))
+            else if (!string.IsNullOrWhiteSpace(osuFolder) && !string.IsNullOrWhiteSpace(selectedSkinName))
             {
                 var stableSkinFolder = Path.Combine(osuFolder, "Skins", selectedSkinName);
                 if (Directory.Exists(stableSkinFolder))
@@ -276,13 +305,14 @@ public class KeyboardBindingInitializer
             cachedAudio = _audioCacheManager.CreateDynamic(cacheKey, waveFormat);
         }
 
-        if (_cachedKeyOnlyAudio == null || _cachedKeyOnlyAudioKey != cacheKey)
-        {
-            _cachedKeyOnlyAudio = cachedAudio;
-            _cachedKeyOnlyAudioKey = cacheKey;
-        }
-
-        return _cachedKeyOnlyAudio;
+        _cachedKeyOnlyAudio = cachedAudio;
+        _cachedKeyOnlySkinFolder = skinFolder;
+        _cachedKeyOnlySkinFolderName = skinFolderName;
+        _cachedKeyOnlyStableSkinName = selectedSkinName;
+        _cachedKeyOnlyOsuFolder = osuFolder;
+        _cachedKeyOnlySampleRate = waveFormat.SampleRate;
+        _cachedKeyOnlyChannels = waveFormat.Channels;
+        return cachedAudio;
     }
 
     private CachedAudio? TryLoadClassicAudio(WaveFormat waveFormat, out string? cacheKey)

@@ -91,35 +91,43 @@ public sealed class LazerMemoryScan : IDisposable
 
     private void RunLoop(CancellationToken token)
     {
+        while (!token.IsCancellationRequested)
+        {
+            if (!EnsureConnected(token))
+            {
+                WaitInterruptible(1000, token);
+                continue;
+            }
+
+            RunConnectedLoop(token);
+        }
+
+        CleanupConnection();
+    }
+
+    private void RunConnectedLoop(CancellationToken token)
+    {
         using var highPrecisionTimerScope = new HighPrecisionTimerScope();
 
         var sw = Stopwatch.StartNew();
         long nextGeneralScan = 0;
         long nextTimingScan = 0;
 
-        while (!token.IsCancellationRequested)
+        while (!token.IsCancellationRequested && _process != null && _reader != null && !_processExited)
         {
-            if (!EnsureConnected(token))
-            {
-                WaitInterruptible(1000, token);
-                nextGeneralScan = 0;
-                nextTimingScan = 0;
-                continue;
-            }
-
             long now = sw.ElapsedMilliseconds;
             bool didWork = false;
-            var reader = _reader!;
-            int pid = _process!.Id;
+            var reader = _reader;
+            int pid = _process.Id;
 
             if (now >= nextGeneralScan)
             {
-                if (!reader.ReadGeneralTick(token))
+                if (_process.HasExited || !reader.ReadGeneralTick(token))
                 {
                     _logger.LogInformation("Lost osu!lazer OsuGameDesktop anchor; reconnecting.");
                     CleanupConnection();
                     WaitInterruptible(500, token);
-                    continue;
+                    return;
                 }
 
                 PublishEnvironmentAndSkinChanges(reader.State);
@@ -137,7 +145,7 @@ public sealed class LazerMemoryScan : IDisposable
                     _logger.LogInformation("osu!lazer timing read failed; reconnecting.");
                     CleanupConnection();
                     WaitInterruptible(500, token);
-                    continue;
+                    return;
                 }
 
                 StateUpdated?.Invoke(pid, reader.State);
@@ -147,16 +155,28 @@ public sealed class LazerMemoryScan : IDisposable
 
             if (!didWork)
             {
-                Thread.Sleep(1);
+                long nextDue = Math.Min(nextGeneralScan, nextTimingScan);
+                int sleepMs = (int)Math.Clamp(nextDue - sw.ElapsedMilliseconds, 1, 50);
+                if (sleepMs > 2)
+                {
+                    WaitInterruptible(sleepMs, token);
+                }
+                else
+                {
+                    Thread.Sleep(sleepMs);
+                }
             }
         }
 
-        CleanupConnection();
+        if (_processExited)
+        {
+            CleanupConnection();
+        }
     }
 
     private bool EnsureConnected(CancellationToken token)
     {
-        if (_process != null && _reader != null && !_processExited && !_process.HasExited)
+        if (_process != null && _reader != null && !_processExited)
             return true;
 
         CleanupConnection();

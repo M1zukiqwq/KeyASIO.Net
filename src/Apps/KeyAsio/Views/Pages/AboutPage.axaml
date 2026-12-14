@@ -40,11 +40,6 @@
             <!--  Actions & Status  -->
             <StackPanel Spacing="15">
               <StackPanel Orientation="Horizontal" Spacing="15">
-                <!--  Check Updates Button  -->
-                <Button
-                  Classes="Flat"
-                  Command="{Binding UpdateService.CheckForUpdatesCommand}"
-                  Content="{I18N {x:Static lang:SRKeys.Settings_CheckForUpdates}}" />
                 <!--  Github Button  -->
                 <Button
                   Padding="8"
@@ -73,11 +68,8 @@
 
               <!--  Version Info  -->
               <StackPanel Opacity="0.55" Spacing="5">
-                <TextBlock FontSize="12" IsVisible="{Binding UpdateService.NewVersion, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                  <Run Text="{I18N {x:Static lang:SRKeys.Settings_UpdateAvailablePrefix}}" /><Run Text="{Binding UpdateService.NewVersion}" />
-                </TextBlock>
-                <TextBlock FontSize="12" IsVisible="{Binding UpdateService.NewVersion, Converter={x:Static StringConverters.IsNullOrEmpty}}">
-                  <Run Text="{I18N {x:Static lang:SRKeys.Settings_NoUpdatesAvailable}}" />
+                <TextBlock FontSize="12">
+                  <Run Text="v" /><Run Text="{Binding AppVersion}" />
                 </TextBlock>
                 <!--  Copyright  -->
                 <StackPanel

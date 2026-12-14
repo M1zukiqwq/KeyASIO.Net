@@ -78,6 +78,8 @@ internal sealed class LazerMemoryReader : IDisposable
     private ulong _cachedPlayerAddr;
     private ScreenTypeLayout? _cachedPlayerLayout;
     private ulong _cachedWorkingBeatmapAddr;
+    private ulong _lastBeatmapInfoAddr;
+    private ulong _lastBeatmapHashStrPtr;
     private string? _lastBeatmapHash;
 
     public LazerLiveState State { get; } = new();
@@ -484,11 +486,27 @@ internal sealed class LazerMemoryReader : IDisposable
 
         if (_schema.BeatmapInfoHashOffset < 0) EnsureObjectTypeResolved(bmInfoAddr);
 
-        string? bmHash = null;
-        if (_schema.BeatmapInfoHashOffset >= 0)
-            _rpm.ReadManagedStringField(bmInfoAddr, _schema.BeatmapInfoHashOffset, out bmHash);
+        if (_schema.BeatmapInfoHashOffset < 0 ||
+            !_rpm.ReadFieldPointer(bmInfoAddr, _schema.BeatmapInfoHashOffset, out var hashStrPtr) ||
+            hashStrPtr < 0x10000)
+        {
+            return;
+        }
 
-        if (string.IsNullOrEmpty(bmHash) || bmHash == _lastBeatmapHash)
+        if (bmInfoAddr == _lastBeatmapInfoAddr &&
+            hashStrPtr == _lastBeatmapHashStrPtr &&
+            !string.IsNullOrEmpty(_lastBeatmapHash))
+        {
+            return;
+        }
+
+        if (!_rpm.ReadManagedString(hashStrPtr, out var bmHash) || string.IsNullOrEmpty(bmHash))
+            return;
+
+        _lastBeatmapInfoAddr = bmInfoAddr;
+        _lastBeatmapHashStrPtr = hashStrPtr;
+
+        if (bmHash == _lastBeatmapHash)
             return;
 
         _lastBeatmapHash = bmHash;
@@ -593,15 +611,6 @@ internal sealed class LazerMemoryReader : IDisposable
             _rpm.ReadField<Guid>(liveSkinInfoAddr, _schema.LiveIdOffset, out var skinId))
         {
             State.CurrentSkinId = skinId;
-        }
-
-        if (_schema.SkinManagerCurrentSkinOffset >= 0 && _schema.SkinNameOffset >= 0 &&
-            _rpm.ReadFieldPointer(smAddr, _schema.SkinManagerCurrentSkinOffset, out var skinBindable) &&
-            TryReadBindablePointer(skinBindable, out var skinAddr) &&
-            skinAddr >= 0x10000 &&
-            _rpm.ReadManagedStringField(skinAddr, _schema.SkinNameOffset, out var skinName))
-        {
-            State.CurrentSkinName = skinName;
         }
     }
 
@@ -849,6 +858,7 @@ internal sealed class LazerMemoryReader : IDisposable
 
     private void EnsureTypeResolved(ulong mt)
     {
+        if (_schema.ResolvedMethodTables.Contains(mt)) return;
         if (_schema.KnownUninterestingMTs.Contains(mt)) return;
         if (_schema.MasterGccMethodTables.Contains(mt)) return;
         LazyTypeResolutionCount++;

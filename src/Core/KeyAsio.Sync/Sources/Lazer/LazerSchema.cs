@@ -164,6 +164,7 @@ internal sealed class LazerSchema
     public Dictionary<ulong, CollectionTypeLayout> CollectionsByMT { get; } = [];
     public Dictionary<ulong, BindableTypeLayout> BindablesByMT { get; } = [];
     public Dictionary<ulong, StorageTypeLayout> StoragesByMT { get; } = [];
+    public HashSet<ulong> ResolvedMethodTables { get; } = [];
     public HashSet<ulong> KnownUninterestingMTs { get; } = [];
 
     public static OsuMemoryStatus ToOsuMemoryStatus(LazerScreenKind kind) => kind switch

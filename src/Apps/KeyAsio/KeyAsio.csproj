@@ -14,7 +14,7 @@
     <Company>Milkitic</Company>
     <Copyright>Copyright © Milkitic 2022~2026</Copyright>
 
-    <MinVerMinimumMajorMinor>1.0</MinVerMinimumMajorMinor>
+    <MinVerMinimumMajorMinor>4.0</MinVerMinimumMajorMinor>
     <MinVerTagPrefix>v</MinVerTagPrefix>
     <Platforms>AnyCPU;x64</Platforms>
     <ApplicationIcon>Assets\KeyAsio.ico</ApplicationIcon>
@@ -67,8 +67,6 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="NLog.Extensions.Logging" />
-    <PackageReference Include="Octokit" />
-    <PackageReference Include="Semver" />
     <PackageReference Include="Sentry.Extensions.Logging" />
     <PackageReference Include="SmoothScroll.Avalonia" />
     <PackageReference Include="SukiUI" />

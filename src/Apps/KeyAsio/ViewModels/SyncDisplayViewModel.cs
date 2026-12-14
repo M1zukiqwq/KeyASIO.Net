@@ -10,12 +10,31 @@ public partial class SyncDisplayViewModel : ObservableObject, IDisposable
 {
     private readonly SyncSessionContext _session;
     private readonly DispatcherTimer _timer;
+    private bool _disposed;
 
     public SyncDisplayViewModel(SyncSessionContext session)
     {
         _session = session;
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(1000 / 30), DispatcherPriority.Background, Tick);
         _timer.Start();
+    }
+
+    public void SetActive(bool active)
+    {
+        if (_disposed) return;
+
+        if (active)
+        {
+            Tick(null, EventArgs.Empty);
+            if (!_timer.IsEnabled)
+            {
+                _timer.Start();
+            }
+        }
+        else if (_timer.IsEnabled)
+        {
+            _timer.Stop();
+        }
     }
 
     [ObservableProperty]
@@ -54,6 +73,8 @@ public partial class SyncDisplayViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
         _timer.Stop();
     }
 }

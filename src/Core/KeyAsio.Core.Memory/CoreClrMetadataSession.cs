@@ -54,7 +54,23 @@ public sealed class CoreClrMetadataSession : IDisposable
         new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<ulong, string?> _nameCache = [];
     private readonly Dictionary<ulong, (ulong ParentMt, ulong ModuleAddr)> _mtDataCache = [];
+    private readonly Dictionary<ulong, (int NumInst, int NumStat, ulong FirstField)> _fieldInfoCache = [];
     private readonly Dictionary<ulong, List<ResolvedClrField>> _allFieldsCache = [];
+
+    // Cached reflection members to avoid repeated Type.GetField lookups during bootstrap.
+    private static FieldInfo? s_mtParentField;
+    private static FieldInfo? s_mtModuleField;
+    private static FieldInfo? s_fiNumInstField;
+    private static FieldInfo? s_fiNumStatField;
+    private static FieldInfo? s_fiFirstField;
+    private static FieldInfo? s_fdTokenField;
+    private static FieldInfo? s_fdOffsetField;
+    private static FieldInfo? s_fdTypeMtField;
+    private static PropertyInfo? s_fdIsStaticProp;
+    private static FieldInfo? s_fdIsStaticField;
+    private static bool s_fdIsStaticResolved;
+    private static FieldInfo? s_fdNextField;
+    private static FieldInfo? s_clrDataAddressValueField;
 
     public IReadOnlyList<LoadedClrModule> Modules { get; }
 
@@ -145,9 +161,15 @@ public sealed class CoreClrMetadataSession : IDisposable
             return (0, 0);
         }
 
-        var dt = d.GetType();
-        ulong parent = ToU64(dt.GetField("ParentMethodTable")?.GetValue(d));
-        ulong mod = ToU64(dt.GetField("Module")?.GetValue(d));
+        if (s_mtParentField == null || s_mtModuleField == null)
+        {
+            var dt = d.GetType();
+            s_mtParentField = dt.GetField("ParentMethodTable");
+            s_mtModuleField = dt.GetField("Module");
+        }
+
+        ulong parent = ToU64(s_mtParentField?.GetValue(d));
+        ulong mod = ToU64(s_mtModuleField?.GetValue(d));
         _mtDataCache[mt] = (parent, mod);
         return (parent, mod);
     }
@@ -195,13 +217,27 @@ public sealed class CoreClrMetadataSession : IDisposable
                 var fd = fdArgs[1];
                 if (fd == null) break;
 
-                var fdt = fd.GetType();
-                uint tok = Convert.ToUInt32(fdt.GetField("FieldToken")!.GetValue(fd));
-                uint off = Convert.ToUInt32(fdt.GetField("Offset")!.GetValue(fd));
-                ulong typeMt = ToU64(fdt.GetField("TypeMethodTable")!.GetValue(fd));
+                if (s_fdTokenField == null)
+                {
+                    var fdt = fd.GetType();
+                    s_fdTokenField = fdt.GetField("FieldToken")!;
+                    s_fdOffsetField = fdt.GetField("Offset")!;
+                    s_fdTypeMtField = fdt.GetField("TypeMethodTable")!;
+                    s_fdNextField = fdt.GetField("NextField")!;
+                    if (!s_fdIsStaticResolved)
+                    {
+                        s_fdIsStaticProp = fdt.GetProperty("IsStatic");
+                        s_fdIsStaticField = fdt.GetField("IsStatic");
+                        s_fdIsStaticResolved = true;
+                    }
+                }
+
+                uint tok = Convert.ToUInt32(s_fdTokenField.GetValue(fd));
+                uint off = Convert.ToUInt32(s_fdOffsetField!.GetValue(fd));
+                ulong typeMt = ToU64(s_fdTypeMtField!.GetValue(fd));
                 bool isStatic = Convert.ToBoolean(
-                    fdt.GetProperty("IsStatic")?.GetValue(fd) ?? fdt.GetField("IsStatic")?.GetValue(fd) ?? false);
-                ulong next = ToU64(fdt.GetField("NextField")!.GetValue(fd));
+                    s_fdIsStaticProp?.GetValue(fd) ?? s_fdIsStaticField?.GetValue(fd) ?? false);
+                ulong next = ToU64(s_fdNextField!.GetValue(fd));
 
                 if (!isStatic && meta != null && tok != 0)
                 {
@@ -244,16 +280,32 @@ public sealed class CoreClrMetadataSession : IDisposable
         Justification = "SOSDac FieldInfo struct fields are preserved via rd.xml.")]
     private (int NumInst, int NumStat, ulong FirstField) GetFieldInfo(ulong mt)
     {
+        if (_fieldInfoCache.TryGetValue(mt, out var cached))
+            return cached;
+
         var fiArgs = new object?[] { mt, null };
         _mGetFieldInfo.Invoke(_sos, fiArgs);
         var fi = fiArgs[1];
-        if (fi == null) return (0, 0, 0);
+        if (fi == null)
+        {
+            _fieldInfoCache[mt] = (0, 0, 0);
+            return (0, 0, 0);
+        }
 
-        var fit = fi.GetType();
-        int nInst = Convert.ToInt32(fit.GetField("NumInstanceFields")!.GetValue(fi));
-        int nStat = Convert.ToInt32(fit.GetField("NumStaticFields")!.GetValue(fi));
-        ulong first = ToU64(fit.GetField("FirstFieldAddress")!.GetValue(fi));
-        return (nInst, nStat, first);
+        if (s_fiNumInstField == null)
+        {
+            var fit = fi.GetType();
+            s_fiNumInstField = fit.GetField("NumInstanceFields")!;
+            s_fiNumStatField = fit.GetField("NumStaticFields")!;
+            s_fiFirstField = fit.GetField("FirstFieldAddress")!;
+        }
+
+        int nInst = Convert.ToInt32(s_fiNumInstField.GetValue(fi));
+        int nStat = Convert.ToInt32(s_fiNumStatField!.GetValue(fi));
+        ulong first = ToU64(s_fiFirstField!.GetValue(fi));
+        var value = (nInst, nStat, first);
+        _fieldInfoCache[mt] = value;
+        return value;
     }
 
     private MetadataReader? GetMetadataReader(ulong moduleAddr)
@@ -302,10 +354,11 @@ public sealed class CoreClrMetadataSession : IDisposable
     private static ulong ToU64(object? v)
     {
         if (v == null) return 0;
-        if (v.GetType().Name == "ClrDataAddress")
+        var type = v.GetType();
+        if (type.Name == "ClrDataAddress")
         {
-            var f = v.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)[0];
-            return Convert.ToUInt64(f.GetValue(v));
+            s_clrDataAddressValueField ??= type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)[0];
+            return Convert.ToUInt64(s_clrDataAddressValueField.GetValue(v));
         }
 
         return Convert.ToUInt64(v);

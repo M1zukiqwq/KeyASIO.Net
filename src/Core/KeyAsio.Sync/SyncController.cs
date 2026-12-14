@@ -78,6 +78,7 @@ public class SyncController : IDisposable
     }
 
     private CancellationTokenSource? _syncLoopCts;
+    private readonly ManualResetEventSlim _statusWakeEvent = new(false);
 
     public void Start()
     {
@@ -92,26 +93,73 @@ public class SyncController : IDisposable
     public void Stop()
     {
         _syncLoopCts?.Cancel();
+        _statusWakeEvent.Set();
         _syncLoopCts?.Dispose();
         _syncLoopCts = null;
 
         _extensionHost.Stop();
     }
 
+    private static bool IsGameActive(OsuMemoryStatus status) =>
+        status is not (OsuMemoryStatus.NotRunning or OsuMemoryStatus.Unknown);
+
     private void RunSyncLoop(CancellationToken token)
     {
-        using var highPrecisionTimerScope = new HighPrecisionTimerScope();
         using var scheduling = new ProAudioScheduling(_logger);
-
-        const long intervalMs = 2; // 500Hz
         var stopwatch = Stopwatch.StartNew();
-        var nextTrigger = stopwatch.ElapsedMilliseconds;
         var oldTime = _syncSessionContext.PlayTime;
 
         while (!token.IsCancellationRequested)
         {
+            if (IsGameActive(_syncSessionContext.OsuStatus))
+            {
+                RunActiveSyncLoop(token, scheduling, stopwatch, ref oldTime);
+                continue;
+            }
+
+            scheduling.SetEnabled(false);
+
+            var status = _syncSessionContext.OsuStatus;
+            var newTime = _syncSessionContext.PlayTime;
+            var blockBase = _extensionHost.HandleTick(newTime - oldTime, status);
+            if (!blockBase)
+            {
+                _stateMachine.Current?.OnTick(_syncSessionContext, oldTime, newTime, _syncSessionContext.IsAudioPaused);
+            }
+
+            oldTime = newTime;
+
+            try
+            {
+                _statusWakeEvent.Reset();
+                if (!IsGameActive(_syncSessionContext.OsuStatus))
+                {
+                    _statusWakeEvent.Wait(50, token);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+        }
+    }
+
+    private void RunActiveSyncLoop(
+        CancellationToken token,
+        ProAudioScheduling scheduling,
+        Stopwatch stopwatch,
+        ref int oldTime)
+    {
+        using var highPrecisionTimerScope = new HighPrecisionTimerScope();
+
+        const long intervalMs = 2; // 500Hz
+        var nextTrigger = stopwatch.ElapsedMilliseconds;
+
+        while (!token.IsCancellationRequested && IsGameActive(_syncSessionContext.OsuStatus))
+        {
+            var status = _syncSessionContext.OsuStatus;
             scheduling.SetEnabled(_settings.Performance.EnableMmcss && _settings.Sync.EnableSync &&
-                                  _syncSessionContext.OsuStatus == OsuMemoryStatus.Playing &&
+                                  status == OsuMemoryStatus.Playing &&
                                   _playbackEngine.CurrentDeviceDescription?.WavePlayerType == WavePlayerType.ASIO);
 
             var current = stopwatch.ElapsedMilliseconds;
@@ -123,7 +171,7 @@ public class SyncController : IDisposable
             }
 
             var newTime = _syncSessionContext.PlayTime;
-            var blockBase = _extensionHost.HandleTick(newTime - oldTime, _syncSessionContext.OsuStatus);
+            var blockBase = _extensionHost.HandleTick(newTime - oldTime, status);
 
             if (!blockBase)
             {
@@ -149,6 +197,11 @@ public class SyncController : IDisposable
 
     private async Task OnStatusChanged(OsuMemoryStatus oldStatus, OsuMemoryStatus newStatus)
     {
+        if (IsGameActive(newStatus))
+        {
+            _statusWakeEvent.Set();
+        }
+
         if (!_extensionHost.HandleStateExit(oldStatus))
         {
             _stateMachine.ExitCurrent(_syncSessionContext, newStatus);
@@ -181,5 +234,6 @@ public class SyncController : IDisposable
     public void Dispose()
     {
         Stop();
+        _statusWakeEvent.Dispose();
     }
 }

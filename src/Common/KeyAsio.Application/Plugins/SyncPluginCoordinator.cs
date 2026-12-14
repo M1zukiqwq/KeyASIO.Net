@@ -46,7 +46,22 @@ public sealed class SyncPluginCoordinator : ISyncExtensionHost
 
     public bool HandleTick(int deltaMs, OsuMemoryStatus status)
     {
-        InvokePlugins(plugin => plugin.OnTick(_context, deltaMs), "tick");
+        var plugins = _plugins;
+        for (int i = 0; i < plugins.Count; i++)
+        {
+            var plugin = plugins[i];
+            try
+            {
+                plugin.OnTick(_context, deltaMs);
+            }
+            catch (Exception exception)
+            {
+                _logger.LogError(exception,
+                    "Sync plugin {PluginName} ({PluginId}) failed during tick",
+                    plugin.Name,
+                    plugin.Id);
+            }
+        }
 
         var pluginStatus = (SyncOsuStatus)status;
         if (pluginStatus != _tickHandlerStatus)
@@ -55,7 +70,34 @@ public sealed class SyncPluginCoordinator : ISyncExtensionHost
             _tickHandlerStatus = pluginStatus;
         }
 
-        return DispatchHandlers(_tickHandlers, handler => handler.HandleTick(_context), "tick");
+        var handlers = _tickHandlers;
+        if (handlers.Count == 0)
+        {
+            return false;
+        }
+
+        var blockBaseLogic = false;
+        for (int i = 0; i < handlers.Count; i++)
+        {
+            var handler = handlers[i];
+            try
+            {
+                var result = handler.HandleTick(_context);
+                blockBaseLogic |= (result & HandleResult.BlockBaseLogic) != 0;
+                if ((result & HandleResult.BlockLowerPriority) != 0)
+                {
+                    break;
+                }
+            }
+            catch (Exception exception)
+            {
+                _logger.LogError(exception,
+                    "Sync handler {HandlerType} failed during tick",
+                    handler.GetType().FullName);
+            }
+        }
+
+        return blockBaseLogic;
     }
 
     public bool HandleStateExit(OsuMemoryStatus status) =>

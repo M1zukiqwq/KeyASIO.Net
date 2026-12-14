@@ -102,9 +102,6 @@ public partial class WizardViewModel : ViewModelBase
     public partial bool EnableCrashReport { get; set; } = true;
 
     [ObservableProperty]
-    public partial bool EnableUpdates { get; set; } = true;
-
-    [ObservableProperty]
     public partial PresetSelectionDialogViewModel? PresetSelectionViewModel { get; set; }
 
     [ObservableProperty]
@@ -321,7 +318,6 @@ public partial class WizardViewModel : ViewModelBase
 
         // Save settings
         AppSettings.Logging.EnableErrorReporting = EnableCrashReport;
-        // _appSettings.Update.EnableAutoUpdate = EnableUpdates; // TODO: will be added
 
         AppSettings.General.IsFirstRun = false;
         if (_isSkinManagerStarted) _skinManager.Start();

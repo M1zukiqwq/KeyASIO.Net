@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -16,6 +17,9 @@ public static class OsuProcessFilter
 
     private const uint ProcessQueryLimitedInformation = 0x1000;
 
+    private static readonly ConcurrentDictionary<string, (long LastWriteTicks, string? CompanyName)> s_companyNameCache =
+        new(StringComparer.OrdinalIgnoreCase);
+
     public static bool TryGetProcessImagePath(Process process, out string? imagePath)
     {
         imagePath = null;
@@ -23,7 +27,7 @@ public static class OsuProcessFilter
         {
             if (process.HasExited) return false;
 
-            if (TryQueryFullProcessImageName(process.Id, out imagePath) && !string.IsNullOrEmpty(imagePath))
+            if (TryQueryProcessImageAndArch(process.Id, out imagePath, out _) && !string.IsNullOrEmpty(imagePath))
                 return true;
 
             var mainModule = process.MainModule;
@@ -44,49 +48,27 @@ public static class OsuProcessFilter
     public static bool IsStableProcess(Process process, out string? imagePath)
     {
         imagePath = null;
-        if (!TryGetProcessImagePath(process, out var path) || string.IsNullOrEmpty(path))
+        if (!TryGetProcessIdentity(process, out var path, out var isWow64) || string.IsNullOrEmpty(path) || !isWow64)
             return false;
 
-        if (!IsWow64(process.Id, out var isWow64) || !isWow64)
+        if (!string.Equals(GetCachedCompanyName(path), StableCompanyName, StringComparison.Ordinal))
             return false;
 
-        try
-        {
-            var info = FileVersionInfo.GetVersionInfo(path);
-            if (!string.Equals(info.CompanyName, StableCompanyName, StringComparison.Ordinal))
-                return false;
-
-            imagePath = path;
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
+        imagePath = path;
+        return true;
     }
 
     public static bool IsLazerProcess(Process process, out string? imagePath)
     {
         imagePath = null;
-        if (!TryGetProcessImagePath(process, out var path) || string.IsNullOrEmpty(path))
+        if (!TryGetProcessIdentity(process, out var path, out var isWow64) || string.IsNullOrEmpty(path) || isWow64)
             return false;
 
-        if (IsWow64(process.Id, out var isWow64) && isWow64)
+        if (!string.Equals(GetCachedCompanyName(path), LazerCompanyName, StringComparison.Ordinal))
             return false;
 
-        try
-        {
-            var info = FileVersionInfo.GetVersionInfo(path);
-            if (!string.Equals(info.CompanyName, LazerCompanyName, StringComparison.Ordinal))
-                return false;
-
-            imagePath = path;
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
+        imagePath = path;
+        return true;
     }
 
     /// <summary>
@@ -141,8 +123,54 @@ public static class OsuProcessFilter
         return matched;
     }
 
-    private static bool IsWow64(int processId, out bool isWow64)
+    private static bool TryGetProcessIdentity(Process process, out string? imagePath, out bool isWow64)
     {
+        imagePath = null;
+        isWow64 = false;
+
+        try
+        {
+            if (process.HasExited) return false;
+
+            if (TryQueryProcessImageAndArch(process.Id, out imagePath, out isWow64) && !string.IsNullOrEmpty(imagePath))
+                return true;
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or NotSupportedException)
+        {
+            return false;
+        }
+
+        return false;
+    }
+
+    private static string? GetCachedCompanyName(string path)
+    {
+        try
+        {
+            var lastWriteTicks = File.GetLastWriteTimeUtc(path).Ticks;
+            if (s_companyNameCache.TryGetValue(path, out var cached) && cached.LastWriteTicks == lastWriteTicks)
+            {
+                return cached.CompanyName;
+            }
+
+            var companyName = FileVersionInfo.GetVersionInfo(path).CompanyName;
+            if (s_companyNameCache.Count > 64)
+            {
+                s_companyNameCache.Clear();
+            }
+
+            s_companyNameCache[path] = (lastWriteTicks, companyName);
+            return companyName;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static bool TryQueryProcessImageAndArch(int processId, out string? path, out bool isWow64)
+    {
+        path = null;
         isWow64 = false;
         var handle = OpenProcess(ProcessQueryLimitedInformation, false, (uint)processId);
         if (handle == 0)
@@ -150,23 +178,9 @@ public static class OsuProcessFilter
 
         try
         {
-            return IsWow64Process(handle, out isWow64);
-        }
-        finally
-        {
-            CloseHandle(handle);
-        }
-    }
+            if (!IsWow64Process(handle, out isWow64))
+                return false;
 
-    private static bool TryQueryFullProcessImageName(int processId, out string? path)
-    {
-        path = null;
-        var handle = OpenProcess(ProcessQueryLimitedInformation, false, (uint)processId);
-        if (handle == 0)
-            return false;
-
-        try
-        {
             Span<char> buffer = stackalloc char[1024];
             uint size = (uint)buffer.Length;
             if (!QueryFullProcessImageNameW(handle, 0, ref MemoryMarshal.GetReference(buffer), ref size) || size == 0)

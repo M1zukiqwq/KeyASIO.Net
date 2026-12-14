@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -247,7 +248,32 @@ public sealed class ProcessMemoryReader64 : IDisposable
                     if (ReadBytes(regionBase + offset, buf.AsSpan(0, chunk)))
                     {
                         var ulongs = MemoryMarshal.Cast<byte, ulong>(buf.AsSpan(0, chunk & ~7));
-                        for (int i = 0; i < ulongs.Length; i++)
+                        int i = 0;
+
+                        if (Vector.IsHardwareAccelerated && ulongs.Length >= Vector<ulong>.Count)
+                        {
+                            int vecWidth = Vector<ulong>.Count;
+                            int vecLimit = ulongs.Length - vecWidth;
+                            var maskVec = new Vector<ulong>(~1UL);
+                            var targetVec = new Vector<ulong>(targetMethodTable);
+
+                            for (; i <= vecLimit; i += vecWidth)
+                            {
+                                var v = new Vector<ulong>(ulongs.Slice(i, vecWidth));
+                                if (Vector.EqualsAny(Vector.BitwiseAnd(v, maskVec), targetVec))
+                                {
+                                    for (int j = 0; j < vecWidth; j++)
+                                    {
+                                        if ((ulongs[i + j] & ~1UL) == targetMethodTable)
+                                        {
+                                            results.Add(regionBase + offset + (ulong)((i + j) * 8));
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        for (; i < ulongs.Length; i++)
                         {
                             if ((ulongs[i] & ~1UL) == targetMethodTable)
                             {

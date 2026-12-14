@@ -76,7 +76,6 @@ public class SettingsManager : IDisposable
         Subscribe(_appSettings.Sync.Scanning);
         Subscribe(_appSettings.Sync.Playback);
         Subscribe(_appSettings.Sync.Filters);
-        Subscribe(_appSettings.Update);
     }
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
@@ -98,6 +97,10 @@ public class SettingsManager : IDisposable
                 _playbackEngine.EffectVolume = _appSettings.Audio.EffectVolume / 100f;
                 DebounceSave();
             }
+            else if (e.PropertyName == nameof(AppSettingsAudio.EnableExtendedVolume))
+            {
+                SaveImmediate();
+            }
         }
         else if (sender is AppSettingsSyncPlayback)
         {
@@ -111,29 +114,31 @@ public class SettingsManager : IDisposable
                 _playbackEngine.LimiterType = _appSettings.Sync.Playback.LimiterType;
                 DebounceSave();
             }
+            else
+            {
+                SaveImmediate();
+            }
         }
         else if (sender is AppSettingsGeneral && e.PropertyName == nameof(AppSettingsGeneral.Theme))
         {
             ApplyTheme();
-            try
-            {
-                _appSettings.Save();
-            }
-            catch (Exception ex)
-            {
-                HandleSaveException(ex);
-            }
+            SaveImmediate();
         }
         else
         {
-            try
-            {
-                _appSettings.Save();
-            }
-            catch (Exception ex)
-            {
-                HandleSaveException(ex);
-            }
+            SaveImmediate();
+        }
+    }
+
+    private void SaveImmediate()
+    {
+        try
+        {
+            _appSettings.Save();
+        }
+        catch (Exception ex)
+        {
+            HandleSaveException(ex);
         }
     }
 
@@ -152,25 +157,21 @@ public class SettingsManager : IDisposable
 
     private void DebounceSave()
     {
-        _saveDebounceCts?.Cancel();
+        var previousCts = _saveDebounceCts;
         _saveDebounceCts = new CancellationTokenSource();
+        if (previousCts != null)
+        {
+            previousCts.Cancel();
+            previousCts.Dispose();
+        }
+
         var token = _saveDebounceCts.Token;
 
-        Task.Delay(500, token).ContinueWith(t =>
+        _ = Task.Delay(500, token).ContinueWith(t =>
         {
             if (t.IsCanceled) return;
-            Dispatcher.UIThread.Post(() =>
-            {
-                try
-                {
-                    _appSettings.Save();
-                }
-                catch (Exception ex)
-                {
-                    HandleSaveException(ex);
-                }
-            });
-        });
+            Dispatcher.UIThread.Post(SaveImmediate);
+        }, TaskScheduler.Default);
     }
 
     public void Dispose()

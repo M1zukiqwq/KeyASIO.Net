@@ -131,7 +131,6 @@ internal sealed class Program
             })
             .ConfigureServices(services => services
                 .AddSingleton<App>()
-                .AddSingleton<UpdateService>()
                 .AddSingleton<RtssMonitorService>()
                 .AddSingleton<ISentryEventProcessor, KeyAsioSentryEventProcessor>()
                 .AddAudioModule()

@@ -1,34 +1,37 @@
 ﻿using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Octokit;
 
 namespace KeyAsio.ViewModels;
 
 [JsonSerializable(typeof(SupportersCache))]
+[JsonSerializable(typeof(GitHubStargazer[]))]
 internal partial class SupportersCacheContext : JsonSerializerContext
 {
 }
 
 public partial class AboutPageViewModel : ViewModelBase
 {
-    public ObservableCollection<SupporterItem> Supporters { get; } = new();
+    private static readonly HttpClient s_httpClient = CreateHttpClient();
+
+    [ObservableProperty]
+    public partial IReadOnlyList<SupporterItem> Supporters { get; private set; } = [];
+
     public ObservableCollection<ProjectItem> Projects { get; } = new();
 
-    private const string RepoOwner = "Milkitic";
-    private const string RepoName = "KeyAsio.Net";
+    private const string StargazersUrl = "https://api.github.com/repos/Milkitic/KeyAsio.Net/stargazers?per_page=100";
     private const string CacheFileName = "supporters_v1.cache";
+
+    private int _supportersLoadStarted;
 
     public AboutPageViewModel()
     {
-        //Supporters.Add(new SupporterItem("Sub User", "Gold Supporter"));
-        //Supporters.Add(new SupporterItem("Coffee User", "Silver Supporter"));
-        //Supporters.Add(new SupporterItem("Star User", "Supporter"));
-
         Projects.Add(new ProjectItem("Osu-Player",
             "A multifunctional media player for osu and osuer. Modern interface with WPF.",
             "https://github.com/Milkitic/Osu-Player"));
@@ -37,9 +40,24 @@ public partial class AboutPageViewModel : ViewModelBase
         Projects.Add(new ProjectItem("KeyAsio.Plugins.LegacyMusic",
             "The original music sync logic from v3. Available as a free, community-maintained plugin.",
             "https://github.com/Milkitic/KeyAsio.Plugins.LegacyMusic"));
+    }
 
-        // Initialize supporters in background
-        Task.Run(InitializeSupportersAsync);
+    public void EnsureSupportersLoaded()
+    {
+        if (Interlocked.Exchange(ref _supportersLoadStarted, 1) != 0)
+        {
+            return;
+        }
+
+        _ = Task.Run(InitializeSupportersAsync);
+    }
+
+    private static HttpClient CreateHttpClient()
+    {
+        var client = new HttpClient();
+        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("KeyAsio.Net", "4.0"));
+        client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+        return client;
     }
 
     private async Task InitializeSupportersAsync()
@@ -55,20 +73,15 @@ public partial class AboutPageViewModel : ViewModelBase
             {
                 var base64 = await File.ReadAllTextAsync(cachePath);
                 var json = Encoding.UTF8.GetString(Convert.FromBase64String(base64));
-                cache = JsonSerializer.Deserialize<SupportersCache>(json,
-                    SupportersCacheContext.Default.SupportersCache);
+                cache = JsonSerializer.Deserialize(json, SupportersCacheContext.Default.SupportersCache);
 
-                if (cache != null)
+                if (cache != null && (DateTime.UtcNow - cache.LastUpdated).TotalHours < 12)
                 {
-                    // Cache validity: 12 hours
-                    if ((DateTime.UtcNow - cache.LastUpdated).TotalHours < 12)
-                    {
-                        isCacheValid = true;
-                    }
+                    isCacheValid = true;
                 }
             }
         }
-        catch (Exception)
+        catch
         {
             // Ignore cache read errors
         }
@@ -81,26 +94,34 @@ public partial class AboutPageViewModel : ViewModelBase
 
         try
         {
-            var github = new GitHubClient(new ProductHeaderValue("KeyAsio.Net"));
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            using var response = await s_httpClient.GetAsync(StargazersUrl, cts.Token);
+            response.EnsureSuccessStatusCode();
 
-            var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await using var stream = await response.Content.ReadAsStreamAsync(cts.Token);
+            var stargazers = await JsonSerializer.DeserializeAsync(
+                stream,
+                SupportersCacheContext.Default.GitHubStargazerArray,
+                cts.Token);
 
-            var task = github.Activity.Starring.GetAllStargazers(RepoOwner, RepoName);
-
-            // Wait for task or timeout
-            var completedTask = await Task.WhenAny(task, Task.Delay(-1, cts.Token));
-            if (completedTask != task)
+            if (stargazers == null)
             {
-                throw new TimeoutException("GitHub API request timed out.");
+                if (cache != null) UpdateSupportersUI(cache.Items);
+                return;
             }
 
-            var stargazers = await task;
-
-            var newItems = stargazers.Select(u => new SupporterCacheItem
+            var newItems = new List<SupporterCacheItem>(stargazers.Length);
+            foreach (var user in stargazers)
             {
-                Name = u.Login,
-                Tier = "Stargazer" // Default tier for stargazers
-            }).ToList();
+                if (!string.IsNullOrWhiteSpace(user.Login))
+                {
+                    newItems.Add(new SupporterCacheItem
+                    {
+                        Name = user.Login,
+                        Tier = "Stargazer"
+                    });
+                }
+            }
 
             var newCache = new SupportersCache
             {
@@ -132,14 +153,13 @@ public partial class AboutPageViewModel : ViewModelBase
 
     private void UpdateSupportersUI(List<SupporterCacheItem> items)
     {
-        Dispatcher.UIThread.Invoke(() =>
+        var snapshot = new SupporterItem[items.Count];
+        for (int i = 0; i < items.Count; i++)
         {
-            Supporters.Clear();
-            foreach (var item in items)
-            {
-                Supporters.Add(new SupporterItem(item.Name, item.Tier));
-            }
-        });
+            snapshot[i] = new SupporterItem(items[i].Name, items[i].Tier);
+        }
+
+        Dispatcher.UIThread.Post(() => Supporters = snapshot);
     }
 
     [RelayCommand]
@@ -158,6 +178,12 @@ public partial class AboutPageViewModel : ViewModelBase
             // Ignore errors
         }
     }
+}
+
+internal sealed class GitHubStargazer
+{
+    [JsonPropertyName("login")]
+    public string? Login { get; set; }
 }
 
 public class SupporterItem

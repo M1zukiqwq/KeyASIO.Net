@@ -149,9 +149,6 @@ public class MemoryScan
     private void ReadImpl()
     {
         var memoryReadObject = MemoryReadObject;
-        using var timerScope = new HighPrecisionTimerScope();
-        var nextGeneralScan = 0L;
-        var nextTimingScan = 0L;
         var stopwatch = Stopwatch.StartNew();
 
         while (!_cts!.IsCancellationRequested)
@@ -159,28 +156,36 @@ public class MemoryScan
             if (_scanSuppressed)
             {
                 WaitWhileScanSuppressed(memoryReadObject);
-                nextGeneralScan = stopwatch.ElapsedMilliseconds;
-                nextTimingScan = nextGeneralScan;
                 continue;
             }
 
             if (!EnsureConnected(memoryReadObject))
             {
-                Thread.Sleep(500);
+                WaitInterruptible(500);
                 continue;
             }
 
+            RunConnectedLoop(memoryReadObject, stopwatch);
+        }
+    }
+
+    private void RunConnectedLoop(MemoryReadObject memoryReadObject, Stopwatch stopwatch)
+    {
+        using var timerScope = new HighPrecisionTimerScope();
+        var nextGeneralScan = 0L;
+        var nextTimingScan = 0L;
+
+        while (!_cts!.IsCancellationRequested && _process != null && !_processExited)
+        {
             if (_scanSuppressed)
             {
                 WaitWhileScanSuppressed(memoryReadObject);
-                nextGeneralScan = stopwatch.ElapsedMilliseconds;
-                nextTimingScan = nextGeneralScan;
-                continue;
+                return;
             }
 
             if (!EnsureScanned())
             {
-                Thread.Sleep(100);
+                WaitInterruptible(100);
                 continue;
             }
 
@@ -198,15 +203,32 @@ public class MemoryScan
 
             if (now >= nextGeneralScan)
             {
-                ReadGeneralData(memoryReadObject);
+                if (!ReadGeneralData(memoryReadObject))
+                {
+                    return;
+                }
+
                 nextGeneralScan = now + _generalInterval;
                 didWork = true;
             }
 
             if (!didWork)
             {
-                Thread.Sleep(1);
+                long nextDue = Math.Min(nextTimingScan, nextGeneralScan);
+                int sleepMs = (int)Math.Clamp(nextDue - stopwatch.ElapsedMilliseconds, 1, 50);
+                Thread.Sleep(sleepMs);
             }
+        }
+    }
+
+    private void WaitInterruptible(int milliseconds)
+    {
+        try
+        {
+            _cts?.Token.WaitHandle.WaitOne(milliseconds);
+        }
+        catch (ObjectDisposedException)
+        {
         }
     }
 

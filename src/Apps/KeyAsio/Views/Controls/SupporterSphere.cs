@@ -14,20 +14,20 @@ namespace KeyAsio.Views.Controls;
 
 public class SupporterSphere : UserControl
 {
-    private static readonly Comparison<SphereTag> s_zOrderComparer = (a, b) => a.Z.CompareTo(b.Z);
+    private static readonly Comparison<SphereTag> s_zOrderComparer = static (a, b) => a.Z.CompareTo(b.Z);
 
     // SKResources (Cached for measurement)
     private static readonly SKTypeface s_defaultTypeface = SKTypeface.FromFamilyName(null, SKFontStyle.Bold);
-    private static readonly SKFont s_measureFont = new() { Typeface = s_defaultTypeface, };
+    private static readonly SKFont s_measureFont = new() { Typeface = s_defaultTypeface };
 
     private static readonly SKPaint s_tagBgPaint = new()
     {
-        Color = new SKColor(16, 16, 16, 48), // 半透明黑色背景
+        Color = new SKColor(16, 16, 16, 48),
         Style = SKPaintStyle.Fill,
         IsAntialias = true
     };
 
-    private readonly List<SphereTag> _tags = new();
+    private TagBatch? _tagBatch;
     private TopLevel? _cachedTopLevel;
 
     // Rotation state
@@ -47,6 +47,7 @@ public class SupporterSphere : UserControl
 
     private TimeSpan _lastFrameTime = TimeSpan.Zero;
     private bool _isRunning;
+    private bool _frameRequested;
 
     public static readonly StyledProperty<System.Collections.IEnumerable?> ItemsSourceProperty =
         AvaloniaProperty.Register<SupporterSphere, System.Collections.IEnumerable?>(nameof(ItemsSource));
@@ -76,21 +77,40 @@ public class SupporterSphere : UserControl
         _lastFrameTime = TimeSpan.Zero;
         _isRunning = true;
 
-        // 启动循环
-        _cachedTopLevel?.RequestAnimationFrame(OnFrame);
         UpdateTags();
+        EnsureAnimationLoop();
     }
 
     private void OnUnloaded(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         _isRunning = false;
+        _frameRequested = false;
         _cachedTopLevel = null;
-        _tags.Clear();
+        ReplaceTagBatch(null);
+    }
+
+    private void EnsureAnimationLoop()
+    {
+        if (!_isRunning || _frameRequested || _tagBatch == null || _tagBatch.Tags.Count == 0)
+        {
+            return;
+        }
+
+        if (_cachedTopLevel != null)
+        {
+            _frameRequested = true;
+            _lastFrameTime = TimeSpan.Zero;
+            _cachedTopLevel.RequestAnimationFrame(OnFrame);
+        }
     }
 
     private void OnFrame(TimeSpan timestamp)
     {
-        if (!_isRunning) return;
+        _frameRequested = false;
+        if (!_isRunning || _tagBatch == null || _tagBatch.Tags.Count == 0)
+        {
+            return;
+        }
 
         if (_lastFrameTime != TimeSpan.Zero)
         {
@@ -106,7 +126,11 @@ public class SupporterSphere : UserControl
         }
 
         _lastFrameTime = timestamp;
-        _cachedTopLevel?.RequestAnimationFrame(OnFrame);
+        if (_cachedTopLevel != null)
+        {
+            _frameRequested = true;
+            _cachedTopLevel.RequestAnimationFrame(OnFrame);
+        }
     }
 
     private void ApplyInertia(double scale)
@@ -119,7 +143,7 @@ public class SupporterSphere : UserControl
         // 2. 速度极低时切换到自动旋转
         if (Math.Abs(_currentVelocityX) < 0.0001 && Math.Abs(_currentVelocityY) < 0.0001)
         {
-            _currentVelocityY = AutoRotationSpeed; // 默认给一点 Y 轴旋转
+            _currentVelocityY = AutoRotationSpeed;
             _currentVelocityX = 0;
         }
 
@@ -149,18 +173,31 @@ public class SupporterSphere : UserControl
                 newCollection.CollectionChanged += OnCollectionChanged;
             }
 
-            UpdateTags();
+            if (_isRunning)
+            {
+                UpdateTags();
+            }
         }
         else if (change.Property == BoundsProperty)
         {
-            _radius = Math.Min(Bounds.Width, Bounds.Height) / 2 * 0.8;
-            UpdateTags();
+            var newRadius = Math.Min(Bounds.Width, Bounds.Height) / 2 * 0.8;
+            if (Math.Abs(newRadius - _radius) > 0.5)
+            {
+                _radius = newRadius;
+                if (_isRunning)
+                {
+                    UpdateTags();
+                }
+            }
         }
     }
 
     private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        UpdateTags();
+        if (_isRunning)
+        {
+            UpdateTags();
+        }
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -193,19 +230,12 @@ public class SupporterSphere : UserControl
             InvalidateVisual();
 
             // 2. 计算基于时间的物理速度
-            // 计算时间差 (ms)
             double dtMs = (nowTicks - _lastMoveTicks) / 10000.0;
-
-            // 避免除以零或极小值带来的数值不稳定
             if (dtMs < 1.0) dtMs = 1.0;
 
-            // 计算这一瞬间的"每16.66ms帧"的理论位移量
-            // 速度 = (位移 / 时间) * 标准帧时间
             double instantVelY = (rotY / dtMs) * 16.666;
             double instantVelX = (rotX / dtMs) * 16.666;
 
-            // 使用指数移动平均 (EMA) 平滑速度，避免抖动
-            // Alpha 值越小越平滑，越大响应越快。0.3 是一个经验值。
             const double alpha = 0.3;
             _currentVelocityY = _currentVelocityY * (1 - alpha) + instantVelY * alpha;
             _currentVelocityX = _currentVelocityX * (1 - alpha) + instantVelX * alpha;
@@ -219,7 +249,6 @@ public class SupporterSphere : UserControl
     {
         base.OnPointerReleased(e);
 
-        // 如果最后一次移动距离现在超过 50ms，则认为已经停止，消除惯性
         if ((DateTime.UtcNow.Ticks - _lastMoveTicks) / 10000.0 > 50)
         {
             _currentVelocityX = 0;
@@ -237,22 +266,39 @@ public class SupporterSphere : UserControl
         e.Pointer.Capture(null);
     }
 
+    private void ReplaceTagBatch(TagBatch? nextBatch)
+    {
+        var previous = _tagBatch;
+        _tagBatch = nextBatch;
+        previous?.Release();
+    }
+
     private void UpdateTags()
     {
         var isDarkMode = Avalonia.Application.Current?.ActualThemeVariant == ThemeVariant.Dark;
         s_tagBgPaint.Color = isDarkMode
             ? new SKColor(16, 16, 16, 48)
             : new SKColor(242, 242, 242, 210);
-        _tags.Clear();
 
         if (ItemsSource == null)
         {
+            ReplaceTagBatch(null);
             InvalidateVisual();
             return;
         }
 
-        var items = ItemsSource.Cast<object>().ToList();
+        var items = ItemsSource as IList<object> ?? ItemsSource.Cast<object>().ToList();
         int count = items.Count;
+        if (count == 0)
+        {
+            ReplaceTagBatch(null);
+            InvalidateVisual();
+            return;
+        }
+
+        var newTags = new List<SphereTag>(count);
+        using var textPaint = new SKPaint { IsAntialias = true };
+        using var font = new SKFont { Typeface = s_defaultTypeface };
 
         for (int i = 0; i < count; i++)
         {
@@ -264,21 +310,20 @@ public class SupporterSphere : UserControl
             double y = _radius * Math.Sin(theta) * Math.Sin(phi);
             double z = _radius * Math.Cos(phi);
 
-            var item = items[i];
-            var tag = CreateTag(item, isDarkMode);
-
+            var tag = CreateTag(items[i], isDarkMode, textPaint, font);
             tag.X = x;
             tag.Y = y;
             tag.Z = z;
-
-            _tags.Add(tag);
+            newTags.Add(tag);
         }
 
-        _tags.Sort(s_zOrderComparer);
+        newTags.Sort(s_zOrderComparer);
+        ReplaceTagBatch(new TagBatch(newTags));
         InvalidateVisual();
+        EnsureAnimationLoop();
     }
 
-    private SphereTag CreateTag(object item, bool isDarkMode)
+    private static SphereTag CreateTag(object item, bool isDarkMode, SKPaint textPaint, SKFont font)
     {
         string text = item.ToString() ?? "";
         SKColor color = isDarkMode
@@ -302,42 +347,27 @@ public class SupporterSphere : UserControl
         }
 
         s_measureFont.Size = fontSize;
-
-        // 测量宽度
         float textWidth = s_measureFont.MeasureText(text);
-
-        // 测量高度 (Ascent + Descent)
         s_measureFont.GetFontMetrics(out var metrics);
-        // 通常高度取 descent - ascent (ascent 是负值)
         float textHeight = metrics.Descent - metrics.Ascent;
 
-        float paddingH = 8; // 水平内边距
-        float paddingV = 3; // 垂直内边距
+        const float paddingH = 8;
+        const float paddingV = 3;
 
-        // 预渲染为图片
-        int imgWidth = (int)Math.Ceiling(textWidth + paddingH * 2);
-        int imgHeight = (int)Math.Ceiling(textHeight + paddingV * 2);
+        int imgWidth = Math.Max(1, (int)Math.Ceiling(textWidth + paddingH * 2));
+        int imgHeight = Math.Max(1, (int)Math.Ceiling(textHeight + paddingV * 2));
 
         using var surface = SKSurface.Create(new SKImageInfo(imgWidth, imgHeight));
-
-        using var textPaint = new SKPaint();
         textPaint.Color = color;
-        textPaint.IsAntialias = true;
-
-        using var font = new SKFont();
         font.Size = fontSize;
-        font.Typeface = s_defaultTypeface;
 
-        // Clear transparent
         surface.Canvas.Clear(SKColors.Transparent);
-
         var rect = new SKRect(0, 0, imgWidth, imgHeight);
-        surface.Canvas.DrawRoundRect(rect, 6, 6, s_tagBgPaint); // 6是圆角半径
+        surface.Canvas.DrawRoundRect(rect, 6, 6, s_tagBgPaint);
 
         float textX = paddingH;
         float textY = paddingV - metrics.Ascent;
-
-        surface.Canvas.DrawText(text, textX, textY, font, textPaint); // +1 for padding
+        surface.Canvas.DrawText(text, textX, textY, font, textPaint);
 
         var image = surface.Snapshot();
 
@@ -351,36 +381,34 @@ public class SupporterSphere : UserControl
 
     private void PerformRotation(double rotX, double rotY)
     {
+        var tags = _tagBatch?.Tags;
+        if (tags == null || tags.Count == 0) return;
+
         double sinX = Math.Sin(rotX);
         double cosX = Math.Cos(rotX);
         double sinY = Math.Sin(rotY);
         double cosY = Math.Cos(rotY);
 
-        for (var i = 0; i < _tags.Count; i++)
+        for (var i = 0; i < tags.Count; i++)
         {
-            var tag = _tags[i];
+            var tag = tags[i];
             double x = tag.X;
             double y = tag.Y;
             double z = tag.Z;
 
-            // 1. Rotate around Y axis (Horizontal drag affects X and Z)
             double x1 = x * cosY - z * sinY;
             double z1 = z * cosY + x * sinY;
 
-            // 2. Rotate around X axis (Vertical drag affects Y and Z)
             double y2 = y * cosX - z1 * sinX;
             double z2 = z1 * cosX + y * sinX;
 
-            // Update mutable coordinates
             tag.X = x1;
             tag.Y = y2;
             tag.Z = z2;
 
-            // 3. Normalize to radius (prevent floating point drift)
             double len = Math.Sqrt(tag.X * tag.X + tag.Y * tag.Y + tag.Z * tag.Z);
             if (len > 0)
             {
-                // Snap back to current radius
                 double s = _radius / len;
                 tag.X *= s;
                 tag.Y *= s;
@@ -388,18 +416,20 @@ public class SupporterSphere : UserControl
             }
         }
 
-        _tags.Sort(s_zOrderComparer);
+        tags.Sort(s_zOrderComparer);
     }
 
     public override void Render(DrawingContext context)
     {
-        if (_tags.Count == 0) return;
+        var batch = _tagBatch;
+        if (batch == null || batch.Tags.Count == 0) return;
 
         double cx = Bounds.Width / 2;
         double cy = Bounds.Height / 2;
         double radius = _radius;
+        if (radius <= 0) return;
 
-        var tags = _tags;
+        var tags = batch.Tags;
         var count = tags.Count;
 
         var pool = ArrayPool<TagRenderData>.Shared;
@@ -411,30 +441,23 @@ public class SupporterSphere : UserControl
         {
             var tag = tags[i];
 
-            // Perspective Scale
             double tagScale = (radius * 2 + tag.Z) / (radius * 3);
-            // Opacity
             double alpha = (tag.Z + radius) / (2 * radius);
 
             if (count >= 1000)
             {
-                if (tagScale < 0.45) continue;
-                if (alpha < 0.45) continue;
+                if (tagScale < 0.45 || alpha < 0.45) continue;
             }
             else if (count >= 500)
             {
-                if (tagScale < 0.3) continue;
-                if (alpha < 0.3) continue;
+                if (tagScale < 0.3 || alpha < 0.3) continue;
             }
             else
             {
-                if (tagScale < 0.1) continue;
-                if (alpha < 0.0666666666) continue;
+                if (tagScale < 0.1 || alpha < 0.0666666666) continue;
             }
 
             double opacity = Math.Clamp(alpha + 0.2, 0.2, 1.0);
-
-            // Position
             float x = (float)(cx + tag.X);
             float y = (float)(cy + tag.Y);
             float s = (float)tagScale;
@@ -448,7 +471,13 @@ public class SupporterSphere : UserControl
             );
         }
 
-        var op = new SphereDrawOperation(Bounds, dataArray, renderCount);
+        if (renderCount == 0)
+        {
+            pool.Return(dataArray, clearArray: true);
+            return;
+        }
+
+        var op = new SphereDrawOperation(Bounds, batch, dataArray, renderCount);
         context.Custom(op);
     }
 
@@ -470,28 +499,68 @@ public class SupporterSphere : UserControl
         }
     }
 
-    private class SphereDrawOperation : ICustomDrawOperation
+    /// <summary>
+    /// Ref-counted owner of pre-rendered <see cref="SKImage"/> textures so UI-thread rebuilds
+    /// never dispose an image while Avalonia's render thread is still drawing a previous frame.
+    /// </summary>
+    private sealed class TagBatch
+    {
+        private int _refCount = 1;
+
+        public List<SphereTag> Tags { get; }
+
+        public TagBatch(List<SphereTag> tags)
+        {
+            Tags = tags;
+        }
+
+        public void AddRef() => Interlocked.Increment(ref _refCount);
+
+        public void Release()
+        {
+            if (Interlocked.Decrement(ref _refCount) != 0) return;
+
+            for (int i = 0; i < Tags.Count; i++)
+            {
+                Tags[i].CachedImage?.Dispose();
+                Tags[i].CachedImage = null;
+            }
+
+            Tags.Clear();
+        }
+    }
+
+    private sealed class SphereDrawOperation : ICustomDrawOperation
     {
         private static readonly ThreadLocal<SKPaint> s_paintCache = new(() => new SKPaint
         {
             IsAntialias = true
         });
 
+        private static readonly SKSamplingOptions s_linearSampling = new(SKFilterMode.Linear);
+
+        private readonly TagBatch _batch;
         private readonly TagRenderData[] _rentedData;
         private readonly int _count;
+        private int _disposed;
 
         public Rect Bounds { get; }
 
-        public SphereDrawOperation(Rect bounds, TagRenderData[] rentedData, int count)
+        public SphereDrawOperation(Rect bounds, TagBatch batch, TagRenderData[] rentedData, int count)
         {
             Bounds = bounds;
+            _batch = batch;
+            _batch.AddRef();
             _rentedData = rentedData;
             _count = count;
         }
 
         public void Dispose()
         {
-            ArrayPool<TagRenderData>.Shared.Return(_rentedData);
+            if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+
+            ArrayPool<TagRenderData>.Shared.Return(_rentedData, clearArray: true);
+            _batch.Release();
         }
 
         public bool HitTest(Point p) => false;
@@ -506,12 +575,10 @@ public class SupporterSphere : UserControl
             using var lease = leaseFeature.Lease();
             var canvas = lease.SkCanvas;
 
-            // Retrieve cached instances
             var paint = s_paintCache.Value!;
 
             for (var i = 0; i < _count; i++)
             {
-                // 使用 ref 避免结构体拷贝
                 ref readonly var tag = ref _rentedData[i];
                 if (tag.Image == null) continue;
 
@@ -526,12 +593,12 @@ public class SupporterSphere : UserControl
                     w,
                     h);
 
-                canvas.DrawImage(tag.Image, dest, new SKSamplingOptions(SKFilterMode.Linear), paint);
+                canvas.DrawImage(tag.Image, dest, s_linearSampling, paint);
             }
         }
     }
 
-    private class SphereTag
+    private sealed class SphereTag
     {
         public SKImage? CachedImage { get; set; }
 

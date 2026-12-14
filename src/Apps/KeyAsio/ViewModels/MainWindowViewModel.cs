@@ -16,6 +16,7 @@ using KeyAsio.Configuration.Models;
 using KeyAsio.Application.Localization;
 using KeyAsio.Application.Models;
 using KeyAsio.Sync;
+using KeyAsio.Utils;
 using KeyAsio.ViewModels.Dialogs;
 using KeyAsio.Views.Dialogs;
 using Microsoft.Extensions.Logging;
@@ -60,7 +61,6 @@ public partial class MainWindowViewModel : IDisposable
         _presetManager = new PresetManager(AppSettings);
         _presetSelectionDialog = null!;
 
-        UpdateService = null!;
         _logger = null!;
         IsVerified = VerifyUtils.IsOfficialBuildUnsafe();
 #if DEBUG
@@ -79,7 +79,6 @@ public partial class MainWindowViewModel : IDisposable
 
     public MainWindowViewModel(ILogger<MainWindowViewModel> logger,
         AppSettings appSettings,
-        UpdateService updateService,
         AudioSettingsViewModel audioSettingsViewModel,
         ApplicationState sharedViewModel,
         SyncSessionContext syncSession,
@@ -93,7 +92,6 @@ public partial class MainWindowViewModel : IDisposable
         IPluginManager pluginManager)
     {
         AppSettings = appSettings;
-        UpdateService = updateService;
         _logger = logger;
         AudioSettings = audioSettingsViewModel;
         Shared = sharedViewModel;
@@ -124,15 +122,6 @@ public partial class MainWindowViewModel : IDisposable
         };
         LanguageManager.PropertyChanged += _languageManagerPropertyChangedHandler;
 
-        PluginManager.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(PluginManagerViewModel.ActivePlugin))
-            {
-                UpdateUpdateImplementation();
-            }
-        };
-        UpdateUpdateImplementation();
-
         var uiPlugin = pluginManager.GetAllPlugins().OfType<IUserInterfacePlugin>().FirstOrDefault();
         if (uiPlugin?.CreateView() is Control view)
         {
@@ -140,23 +129,11 @@ public partial class MainWindowViewModel : IDisposable
         }
     }
 
-    private void UpdateUpdateImplementation()
-    {
-        if (PluginManager.ActivePlugin is IUpdateSupportPlugin updatePlugin)
-        {
-            UpdateService.UpdateImplementation = updatePlugin.UpdateImplementation;
-        }
-        else
-        {
-            UpdateService.UpdateImplementation = new BasicUpdateImplementation();
-        }
-    }
-
     public LanguageManager LanguageManager { get; }
     public ISukiDialogManager DialogManager { get; }
     public ISukiToastManager MainToastManager { get; }
     public AppSettings AppSettings { get; }
-    public UpdateService UpdateService { get; }
+    public string AppVersion { get; } = AppVersionInfo.Current;
     public AudioSettingsViewModel AudioSettings { get; }
     public ApplicationState Shared { get; }
     public SyncSessionContext SyncSession { get; }
@@ -172,7 +149,6 @@ public partial class MainWindowViewModel : IDisposable
             : SR.App_Title;
 
     public SliderTailPlaybackBehavior[] SliderTailBehaviors { get; } = Enum.GetValues<SliderTailPlaybackBehavior>();
-    public UpdateChannel[] UpdateChannels { get; } = Enum.GetValues<UpdateChannel>();
     public AppTheme[] AvailableThemes { get; } = Enum.GetValues<AppTheme>();
 
     [ObservableProperty]

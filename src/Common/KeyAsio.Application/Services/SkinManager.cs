@@ -63,6 +63,8 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
         new("D39DFEFB-477C-4372-B1EA-2BCEA5FB8908"), // RandomSkin
     ];
 
+    private static readonly string[] s_audioExtensions = [".wav", ".mp3", ".ogg"];
+
     // Maps lazer built-in skin Folder → resource path prefix in osu.Game.Resources.dll.
     // Retro has no gameplay audio samples; it shares Legacy (classic) sounds.
     private static readonly Dictionary<string, string> s_lazerBuiltinResourcePrefixes = new()
@@ -412,6 +414,13 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
                 CheckAndSetOsuPath(processes);
                 _ = RefreshSkinsAsync();
             }
+            else
+            {
+                foreach (var p in processes)
+                {
+                    p.Dispose();
+                }
+            }
 
             wasRunning = isRunning;
         }
@@ -671,8 +680,8 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
             }
 
             _sharedViewModel.Skins.Clear();
-            var type = SynchronizationContext.Current.GetType();
-            if (type.Namespace == "System.Windows.Threading")
+            var syncContextNamespace = SynchronizationContext.Current?.GetType().Namespace;
+            if (syncContextNamespace == "System.Windows.Threading")
             {
                 foreach (var skinDescription in newSkinList)
                 {
@@ -765,53 +774,57 @@ public sealed class SkinManager : ISkinResourceProvider, IDisposable
             using var module = ModuleDefMD.Load(dllPath);
             var assemblyName = module.Assembly?.Name ?? "osu.Game.Resources";
 
-            // Build a lookup of all embedded resource names.
-            var resourceNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            // Build an O(1) lookup of embedded resources by name to avoid repeated linear scans.
+            var embeddedResources = new Dictionary<string, EmbeddedResource>(StringComparer.OrdinalIgnoreCase);
             foreach (var res in module.Resources)
             {
                 if (res is EmbeddedResource emb)
-                    resourceNames.Add(emb.Name);
+                    embeddedResources[emb.Name] = emb;
             }
 
-            // For each built-in skin, extract its samples from the corresponding resource path.
-            // e.g. argon → "osu.Game.Resources.Samples.Gameplay.Argon.normal-hitnormal.wav"
-            //      classic → "osu.Game.Resources.Skins.Legacy.normal-hitnormal.wav"
+            // Share extracted byte[] buffers across skins that map to the same prefix (e.g. classic & retro).
+            var extractedByPrefix = new Dictionary<string, Dictionary<string, byte[]>>(StringComparer.OrdinalIgnoreCase);
+
             foreach (var (skinFolder, pathPrefix) in s_lazerBuiltinResourcePrefixes)
             {
                 var dotPrefix = pathPrefix.Replace('/', '.');
-
-                foreach (var key in s_resourcesKeys)
+                if (!extractedByPrefix.TryGetValue(dotPrefix, out var prefixResources))
                 {
-                    if (token.IsCancellationRequested) return;
-
-                    // Try .wav > .mp3 > .ogg in priority order
-                    foreach (var ext in new[] { ".wav", ".mp3", ".ogg" })
+                    prefixResources = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var key in s_resourcesKeys)
                     {
-                        var manifestName = $"{assemblyName}.{dotPrefix}.{key}{ext}";
-                        if (!resourceNames.Contains(manifestName))
-                            continue;
+                        if (token.IsCancellationRequested) return;
 
-                        var emb = module.Resources.FindEmbeddedResource(manifestName);
-                        if (emb == null) break;
+                        // Try .wav > .mp3 > .ogg in priority order
+                        foreach (var ext in s_audioExtensions)
+                        {
+                            var manifestName = $"{assemblyName}.{dotPrefix}.{key}{ext}";
+                            if (!embeddedResources.TryGetValue(manifestName, out var emb))
+                                continue;
 
-                        try
-                        {
-                            using var stream = emb.CreateReader().AsStream();
-                            using var ms = new MemoryStream();
-                            stream.CopyTo(ms);
-                            var storageKey = $"{skinFolder}:{key}";
-                            _lazerDefaultResources[storageKey] = ms.ToArray();
-                            _logger.LogDebug("Extracted '{Key}' for {Skin} from osu.Game.Resources.dll ({Bytes} bytes)",
-                                key, skinFolder, _lazerDefaultResources[storageKey].Length);
-                            break;
-                        }
-                        catch (Exception ex)
-                        {
-                            _logger.LogWarning(ex, "Failed to extract '{Key}' for {Skin} from osu.Game.Resources.dll",
-                                key, skinFolder);
-                            break;
+                            try
+                            {
+                                var bytes = emb.CreateReader().ReadRemainingBytes();
+                                prefixResources[key] = bytes;
+                                _logger.LogDebug("Extracted '{Key}' for {Skin} from osu.Game.Resources.dll ({Bytes} bytes)",
+                                    key, skinFolder, bytes.Length);
+                                break;
+                            }
+                            catch (Exception ex)
+                            {
+                                _logger.LogWarning(ex, "Failed to extract '{Key}' for {Skin} from osu.Game.Resources.dll",
+                                    key, skinFolder);
+                                break;
+                            }
                         }
                     }
+
+                    extractedByPrefix[dotPrefix] = prefixResources;
+                }
+
+                foreach (var (key, bytes) in prefixResources)
+                {
+                    _lazerDefaultResources[$"{skinFolder}:{key}"] = bytes;
                 }
             }
 

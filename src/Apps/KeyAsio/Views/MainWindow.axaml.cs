@@ -119,23 +119,8 @@ public partial class MainWindow : SukiWindow
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error while checking for updates or initializing audio.");
+            _logger.LogError(ex, "Error while initializing main window or audio.");
         }
-    }
-
-    private void ShowUpdateToast(UpdateService updateService)
-    {
-        _viewModel.MainToastManager.CreateToast()
-            .WithTitle(SR.MainWindow_UpdateAvailable_Title)
-            .WithContent(string.Format(SR.MainWindow_UpdateAvailable_Content, updateService.NewVersion))
-            .WithActionButton(SR.Common_Later, _ => { }, true, SukiButtonStyles.Basic)
-            .WithActionButton(SR.Common_Update, _ => StartUpdate(updateService), true)
-            .Queue();
-    }
-
-    private void StartUpdate(UpdateService updateService)
-    {
-        _ = updateService.DownloadAndInstallAsync();
     }
 
     private void AudioSettings_OnDeviceChanged(DeviceDescription? device)
@@ -237,6 +222,15 @@ public partial class MainWindow : SukiWindow
         }
     }
 
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (_viewModel != null && (change.Property == IsVisibleProperty || change.Property == WindowStateProperty))
+        {
+            _viewModel.SyncDisplay.SetActive(IsVisible && WindowState != WindowState.Minimized);
+        }
+    }
+
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e);
@@ -244,6 +238,7 @@ public partial class MainWindow : SukiWindow
         {
             e.Cancel = true;
             Hide();
+            _viewModel.SyncDisplay.SetActive(false);
         }
     }
 
@@ -284,24 +279,6 @@ public partial class MainWindow : SukiWindow
     private void InitializeStartupLogic()
     {
         _skinManager.Start();
-        if (_viewModel.AppSettings.Paths.AllowAutoLoadSkins == null)
-        {
-            _viewModel.MainToastManager.CreateToast()
-                .WithTitle(SR.MainWindow_LoadSkins_Title)
-                .WithContent(SR.MainWindow_LoadSkins_Content)
-                .WithActionButton(SR.Common_No, _ =>
-                {
-                    _viewModel.AppSettings.Paths.AllowAutoLoadSkins = false;
-                    _viewModel.AppSettings.Save();
-                }, true, SukiButtonStyles.Basic)
-                .WithActionButton(SR.Common_Yes, _ =>
-                {
-                    _viewModel.AppSettings.Paths.AllowAutoLoadSkins = true;
-                    _viewModel.AppSettings.Save();
-                    _skinManager.ReloadSkinsAsync();
-                }, true)
-                .Queue();
-        }
 
         if (_viewModel.AppSettings.Logging.EnableErrorReporting == null)
         {
@@ -320,47 +297,6 @@ public partial class MainWindow : SukiWindow
                 }, true)
                 .Queue();
         }
-
-        var updateService = _viewModel.UpdateService;
-        updateService.UpdateAction = () => StartUpdate(updateService);
-        updateService.CheckUpdateCallback = (res) =>
-        {
-            if (res == true)
-            {
-                ShowUpdateToast(updateService);
-            }
-            else
-            {
-                _viewModel.MainToastManager.CreateSimpleInfoToast()
-                    .WithTitle(SR.Settings_CheckForUpdates)
-                    .WithContent(SR.MainWindow_UpdateLatest_Content)
-                    .Queue();
-            }
-        };
-        _ = Task.Run(async () =>
-        {
-            var result = await updateService.CheckUpdateAsync();
-            if (result == true)
-            {
-                if (_viewModel.AppSettings.Update.SkipVersion != updateService.NewRelease?.Version)
-                {
-                    Dispatcher.UIThread.Invoke(() => ShowUpdateToast(updateService));
-                }
-            }
-
-            result = await updateService.CheckRulesUpdateAsync();
-            if (result == true)
-            {
-                await updateService.UpdateRulesAsync();
-                Dispatcher.UIThread.Invoke(() =>
-                {
-                    _viewModel.MainToastManager.CreateSimpleInfoToast()
-                        .WithTitle(SR.MainWindow_RulesUpdated_Title)
-                        .WithContent(SR.MainWindow_RulesUpdated_Content)
-                        .Queue();
-                });
-            }
-        });
 
         _viewModel.AudioSettings.OnDeviceChanged += AudioSettings_OnDeviceChanged;
         _ = Dispatcher.UIThread.InvokeAsync(async () =>

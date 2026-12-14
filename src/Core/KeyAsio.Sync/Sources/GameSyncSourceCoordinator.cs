@@ -89,7 +89,17 @@ public sealed class GameSyncSourceCoordinator
 
     private void SelectActiveSource(bool applyCurrentSnapshot)
     {
-        var nextSource = _sources.FirstOrDefault(source => source.IsAvailable);
+        IGameSyncSource? nextSource = null;
+        var sources = _sources;
+        for (int i = 0; i < sources.Length; i++)
+        {
+            if (sources[i].IsAvailable)
+            {
+                nextSource = sources[i];
+                break;
+            }
+        }
+
         if (ReferenceEquals(_activeSource, nextSource))
         {
             return;

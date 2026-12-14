@@ -7,8 +7,40 @@ using YamlDotNet.Serialization.NamingConventions;
 
 namespace KeyAsio.Configuration.Serialization;
 
-public class MyYamlConfigurationConverter : YamlConfigurationConverter
+public partial class MyYamlConfigurationConverter : YamlConfigurationConverter
 {
+    private static readonly string[] s_newYamlTokens = ["input", "paths", "audio", "logging", "performance", "sync"];
+
+    private static readonly IDeserializer s_appSettingsDeserializer = new DeserializerBuilder()
+        .WithNamingConvention(CamelCaseNamingConvention.Instance)
+        .IgnoreUnmatchedProperties()
+        .IgnoreFields()
+        .WithTypeConverter(new BindKeysConverter())
+        .Build();
+
+    private static readonly ISerializer s_appSettingsSerializer = new SerializerBuilder()
+        .WithNamingConvention(CamelCaseNamingConvention.Instance)
+        .WithEmissionPhaseObjectGraphVisitor(args => new DescriptionCommentsObjectGraphVisitor(args.InnerVisitor))
+        .DisableAliases()
+        .IgnoreFields()
+        .WithTypeConverter(new BindKeysConverter())
+        .Build();
+
+    [GeneratedRegex(@"(?im)^(\s*balanceMode\s*:\s*)[""']?MidSide[""']?(\s*(?:#.*)?)$")]
+    private static partial Regex MidSideRegex();
+
+    [GeneratedRegex(@"(?im)^(\s*balanceMode\s*:\s*)[""']?BinauralMix[""']?(\s*(?:#.*)?)$")]
+    private static partial Regex BinauralMixRegex();
+
+    [GeneratedRegex(@"(?im)^(\s*balanceMode\s*:\s*)[""']?CrossMix[""']?(\s*(?:#.*)?)$")]
+    private static partial Regex CrossMixRegex();
+
+    [GeneratedRegex(@"(?im)^(\s*limiterType\s*:\s*)[""']?Polynomial[""']?(\s*(?:#.*)?)$")]
+    private static partial Regex PolynomialRegex();
+
+    [GeneratedRegex(@"(?im)^(\s*limiterType\s*:\s*)[""']?Master[""']?(\s*(?:#.*)?)$")]
+    private static partial Regex MasterRegex();
+
     private MyYamlConfigurationConverter()
     {
     }
@@ -33,40 +65,18 @@ public class MyYamlConfigurationConverter : YamlConfigurationConverter
         if (type == typeof(AppSettings))
         {
             // Migrate renamed and removed balance modes so existing user settings remain valid.
-            content = Regex.Replace(
-                content,
-                "(?im)^(\\s*balanceMode\\s*:\\s*)[\"']?MidSide[\"']?(\\s*(?:#.*)?)$",
-                "$1ProMixFocus$2");
-            content = Regex.Replace(
-                content,
-                "(?im)^(\\s*balanceMode\\s*:\\s*)[\"']?BinauralMix[\"']?(\\s*(?:#.*)?)$",
-                "$1LinearStereoPan$2");
-            content = Regex.Replace(
-                content,
-                "(?im)^(\\s*balanceMode\\s*:\\s*)[\"']?CrossMix[\"']?(\\s*(?:#.*)?)$",
-                "$1ConstantPower$2");
-            content = Regex.Replace(
-                content,
-                "(?im)^(\\s*limiterType\\s*:\\s*)[\"']?Polynomial[\"']?(\\s*(?:#.*)?)$",
-                "$1Soft$2");
-            content = Regex.Replace(
-                content,
-                "(?im)^(\\s*limiterType\\s*:\\s*)[\"']?Master[\"']?(\\s*(?:#.*)?)$",
-                "$1Peak$2");
+            content = MidSideRegex().Replace(content, "$1ProMixFocus$2");
+            content = BinauralMixRegex().Replace(content, "$1LinearStereoPan$2");
+            content = CrossMixRegex().Replace(content, "$1ConstantPower$2");
+            content = PolynomialRegex().Replace(content, "$1Soft$2");
+            content = MasterRegex().Replace(content, "$1Peak$2");
 
             if (!content.StartsWith("default:") && !LooksLikeNewYaml(content))
             {
                 return ToYaml((LegacyAppSettings)base.DeserializeSettings(content, typeof(LegacyAppSettings)));
             }
 
-            var builder = new DeserializerBuilder()
-                .WithNamingConvention(CamelCaseNamingConvention.Instance)
-                .IgnoreUnmatchedProperties()
-                .IgnoreFields()
-                .WithTypeConverter(new BindKeysConverter());
-            var deserializer = builder.Build();
-            var yamlModel = deserializer.Deserialize<AppSettings>(content);
-            return yamlModel;
+            return s_appSettingsDeserializer.Deserialize<AppSettings>(content);
         }
 
         return base.DeserializeSettings(content, type);
@@ -74,14 +84,13 @@ public class MyYamlConfigurationConverter : YamlConfigurationConverter
 
     private static bool LooksLikeNewYaml(string content)
     {
-        var tokens = new[] { "input", "paths", "audio", "logging", "performance", "sync" };
         using var sr = new StringReader(content);
         string? line;
         while ((line = sr.ReadLine()) != null)
         {
             if (string.IsNullOrWhiteSpace(line)) continue;
             var span = line.AsSpan().TrimStart();
-            foreach (var t in tokens)
+            foreach (var t in s_newYamlTokens)
             {
                 if (span.StartsWith(t, StringComparison.OrdinalIgnoreCase))
                 {
@@ -97,15 +106,7 @@ public class MyYamlConfigurationConverter : YamlConfigurationConverter
     {
         if (obj is AppSettings yamlModel)
         {
-            var builder = new SerializerBuilder()
-                .WithNamingConvention(CamelCaseNamingConvention.Instance)
-                .WithEmissionPhaseObjectGraphVisitor(args => new DescriptionCommentsObjectGraphVisitor(args.InnerVisitor))
-                .DisableAliases()
-                .IgnoreFields()
-                .WithTypeConverter(new BindKeysConverter());
-            var converter = builder.Build();
-            var content = converter.Serialize(yamlModel);
-            return content;
+            return s_appSettingsSerializer.Serialize(yamlModel);
         }
 
         return base.SerializeSettings(obj);

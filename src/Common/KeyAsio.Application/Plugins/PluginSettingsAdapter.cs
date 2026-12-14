@@ -22,11 +22,7 @@ public sealed class PluginSettingsAdapter : IPluginSettings, IDisposable
         set => _settings.Sync.EnableMixSync = value;
     }
 
-    public string? SkippedUpdateVersion
-    {
-        get => _settings.Update.SkipVersion;
-        set => _settings.Update.SkipVersion = value;
-    }
+    public string? SkippedUpdateVersion { get; set; }
 
     public event EventHandler? MusicMixingEnabledChanged;
 
