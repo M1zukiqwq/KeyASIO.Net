@@ -8,11 +8,15 @@ The solution uses the application executable as the composition root. Lower laye
 - `KeyAsio.Common` contains implementation-independent utilities and collections.
 - `KeyAsio.Plugins.Contracts` is the only API surface plugins should compile against. It depends only on stable public
   data/audio packages and never exposes the host service container.
-- `KeyAsio.Configuration` owns persisted settings and their serialization.
+- `KeyAsio.Configuration` owns persisted settings and their serialization (YAML persistence plus trim-safe
+  source-generated JSON export and loading).
 - `KeyAsio.Core.*` owns audio, memory and beatmap-audio primitives.
 - `KeyAsio.Sync` owns game-state acquisition and synchronized playback orchestration.
-- `KeyAsio.Application` owns host runtime services, plugin loading, localization and skin discovery.
-- `KeyAsio` owns Avalonia/Suki presentation, OS integration and dependency injection composition.
+- `KeyAsio.Application` owns host runtime services, keyboard bindings, plugin loading, localization and skin discovery.
+- `KeyAsio` owns Avalonia/Suki presentation, OS integration and GUI dependency injection composition.
+- `KeyAsio.Cli` owns the pure headless CLI composition root (no Avalonia/Suki dependency), loading `AppSettings`
+  from JSON and hosting the background runtime (`HeadlessEngineHostedService`) with read-only settings persistence
+  and headless dispatcher/plugin interaction adapters.
 
 Dependencies point inward toward contracts and primitives. In particular, `KeyAsio.Sync` has no dependency on
 `KeyAsio.Application`, and neither plugin contracts nor application services depend on Avalonia/Suki.

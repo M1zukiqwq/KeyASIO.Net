@@ -1009,4 +1009,25 @@
   <data name="Sync_SharedSummaryFormat" xml:space="preserve">
     <value>終端: {0} ・ 有効フィルター数: {1}</value>
   </data>
+  <data name="Settings_ExportJson" xml:space="preserve">
+    <value>設定を JSON でエクスポート</value>
+  </data>
+  <data name="Settings_ExportJsonDescription" xml:space="preserve">
+    <value>現在の設定を JSON ファイルとして保存します。</value>
+  </data>
+  <data name="Settings_ExportJsonAction" xml:space="preserve">
+    <value>JSON エクスポート</value>
+  </data>
+  <data name="Settings_ExportJsonDialogTitle" xml:space="preserve">
+    <value>設定を JSON としてエクスポート</value>
+  </data>
+  <data name="Settings_ExportJsonFileType" xml:space="preserve">
+    <value>JSON ファイル</value>
+  </data>
+  <data name="Settings_ExportJsonSuccess" xml:space="preserve">
+    <value>設定を {0} にエクスポートしました</value>
+  </data>
+  <data name="Settings_ExportJsonFailed" xml:space="preserve">
+    <value>設定のエクスポートに失敗しました</value>
+  </data>
 </root>

@@ -1279,4 +1279,25 @@
   <data name="Sync_SharedSummaryFormat" xml:space="preserve">
     <value>尾音：{0} · 已启用过滤项：{1}</value>
   </data>
+  <data name="Settings_ExportJson" xml:space="preserve">
+    <value>导出配置 (JSON)</value>
+  </data>
+  <data name="Settings_ExportJsonDescription" xml:space="preserve">
+    <value>将当前配置保存为 JSON 文件。</value>
+  </data>
+  <data name="Settings_ExportJsonAction" xml:space="preserve">
+    <value>导出 JSON</value>
+  </data>
+  <data name="Settings_ExportJsonDialogTitle" xml:space="preserve">
+    <value>导出配置为 JSON</value>
+  </data>
+  <data name="Settings_ExportJsonFileType" xml:space="preserve">
+    <value>JSON 文件</value>
+  </data>
+  <data name="Settings_ExportJsonSuccess" xml:space="preserve">
+    <value>配置已导出至 {0}</value>
+  </data>
+  <data name="Settings_ExportJsonFailed" xml:space="preserve">
+    <value>配置导出失败</value>
+  </data>
 </root>

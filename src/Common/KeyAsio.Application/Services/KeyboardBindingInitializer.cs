@@ -9,7 +9,6 @@ using KeyAsio.Core.OsuAudio.Utils;
 using KeyAsio.Configuration;
 using KeyAsio.Configuration.Models;
 using KeyAsio.Application.Models;
-using KeyAsio.Application.Services;
 using KeyAsio.Sync.Models;
 using KeyAsio.Sync.AudioProviders;
 using KeyAsio.Sync.Services;
@@ -18,9 +17,9 @@ using Microsoft.Extensions.Logging;
 using Milki.Extensions.MouseKeyHook;
 using NAudio.Wave;
 
-namespace KeyAsio.Services;
+namespace KeyAsio.Application.Services;
 
-public class KeyboardBindingInitializer
+public class KeyboardBindingInitializer : IDisposable
 {
     private static readonly HookModifierKeys[] s_modifiers =
     [
@@ -48,6 +47,8 @@ public class KeyboardBindingInitializer
     private readonly List<Guid> _registerList = new();
     private readonly List<PlaybackInfo> _playbackBuffer = new(64);
     private readonly OsuAudioFileCache _osuAudioFileCache = new();
+    private bool _isSetup;
+    private bool _disposed;
 
     private CachedAudio? _cachedKeyOnlyAudio;
     private KeyOnlySkinSource _cachedKeyOnlySource;
@@ -80,6 +81,9 @@ public class KeyboardBindingInitializer
 
     public void Setup()
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_isSetup) return;
+        _isSetup = true;
         _appSettings.Input.PropertyChanged += Input_PropertyChanged;
         _skinManager.ResourcesChanged += InvalidateKeyOnlyAudioCache;
         RecreateKeyboardHook();
@@ -113,6 +117,12 @@ public class KeyboardBindingInitializer
 
     public void UnregisterAll()
     {
+        if (_keyboardHook == null)
+        {
+            _registerList.Clear();
+            return;
+        }
+
         foreach (var guid in _registerList.ToList())
         {
             _keyboardHook.TryUnregister(guid);
@@ -155,10 +165,13 @@ public class KeyboardBindingInitializer
         var useRawInput = _appSettings.Input.UseRawInput;
         _logger.LogInformation("Initializing keyboard hook. Mode: {Mode}", useRawInput ? "RawInput" : "Global Hook");
 
-        _keyboardHook = useRawInput
+        _keyboardHook = CreateKeyboardHook(useRawInput);
+    }
+
+    protected virtual IKeyboardHook CreateKeyboardHook(bool useRawInput) =>
+        useRawInput
             ? KeyboardHookFactory.CreateRawInput()
             : KeyboardHookFactory.CreateGlobal();
-    }
 
     private void RegisterKey(HookKeys key)
     {
@@ -392,5 +405,20 @@ public class KeyboardBindingInitializer
         using var stream = new MemoryStream(data);
         var result = _audioCacheManager.GetOrCreateOrEmptyAsync(cacheKey, stream, waveFormat).GetAwaiter().GetResult();
         return result.CachedAudio;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        if (_isSetup)
+        {
+            _appSettings.Input.PropertyChanged -= Input_PropertyChanged;
+            _skinManager.ResourcesChanged -= InvalidateKeyOnlyAudioCache;
+            UnregisterAll();
+            _keyboardHook?.Dispose();
+            _keyboardHook = null!;
+            _isSetup = false;
+        }
     }
 }

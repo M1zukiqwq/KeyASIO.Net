@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Text.Json.Serialization;
 using KeyAsio.Core.Audio;
 using KeyAsio.Core.Audio.SampleProviders.BalancePans;
 using KeyAsio.Configuration.Models;
@@ -12,6 +13,7 @@ public class AppSettings : IConfigurationBase
     public AppSettingsGeneral General { get => field ??= new(); init; }
     public AppSettingsInput Input { get => field ??= new(); init; }
     [Obsolete("Migrated to Sync.Stable and Sync.Lazer. Retained for legacy YAML deserialization.")]
+    [JsonIgnore]
     public AppSettingsPaths Paths { get => field ??= new(); init; }
     public AppSettingsAudio Audio { get => field ??= new(); init; }
     public AppSettingsLogging Logging { get => field ??= new(); init; }
@@ -140,6 +142,7 @@ public partial class AppSettingsSync : INotifyPropertyChanged
     public KeyOnlySkinSource KeyOnlySkinSource { get; set; } = KeyOnlySkinSource.Internal;
 
     [Obsolete("Migrated to Sync.Stable and Sync.Lazer scan intervals. Retained for legacy YAML deserialization.")]
+    [JsonIgnore]
     public AppSettingsSyncScanning Scanning { get => field ??= new(); init; }
 
     public AppSettingsSyncPlayback Playback { get => field ??= new(); init; }

@@ -63,6 +63,27 @@ public class MemorySyncBridge
         PendingTransition = ReconcileAsync();
     }
 
+    public async Task StopAsync()
+    {
+        if (!_initialized) return;
+        _initialized = false;
+
+        _appSettings.Sync.PropertyChanged -= OnSyncSettingsChanged;
+        _appSettings.Sync.Stable.PropertyChanged -= OnStableSettingsChanged;
+        _appSettings.Sync.Lazer.PropertyChanged -= OnLazerSettingsChanged;
+        _lazerSource.AvailabilityChanged -= OnLazerSourceAvailabilityChanged;
+
+        await _transition.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            await StopScanningAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            _transition.Release();
+        }
+    }
+
     private void OnStableSettingsChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(AppSettingsSyncStable.GeneralScanInterval)

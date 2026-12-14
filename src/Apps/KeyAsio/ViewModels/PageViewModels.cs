@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Avalonia.Controls.Notifications;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -9,11 +10,13 @@ using KeyAsio.Application.Services;
 using KeyAsio.Application.Utils;
 using KeyAsio.Configuration;
 using KeyAsio.Configuration.Models;
+using KeyAsio.Configuration.Serialization;
 using KeyAsio.Lang;
 using KeyAsio.Services;
 using KeyAsio.Sync.Sources;
 using KeyAsio.ViewModels.Dialogs;
 using KeyAsio.Views.Dialogs;
+using Microsoft.Extensions.Logging;
 using SukiUI.Dialogs;
 using SukiUI.Toasts;
 
@@ -471,6 +474,8 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
     private readonly Func<PresetSelectionDialogViewModel> _createPreset;
     private readonly SkinManager _skinManager;
     private readonly NavigationService _navigation;
+    private readonly ISukiToastManager _toasts;
+    private readonly ILogger<SettingsPageViewModel> _logger;
     private Task? _wizard;
     private bool _disposed;
 
@@ -482,7 +487,9 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
         Func<WizardSession> createWizard,
         Func<PresetSelectionDialogViewModel> createPreset,
         SkinManager skinManager,
-        NavigationService navigation)
+        NavigationService navigation,
+        ISukiToastManager toasts,
+        ILogger<SettingsPageViewModel> logger)
     {
         _settings = settings;
         LanguageManager = language;
@@ -492,6 +499,8 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
         _createPreset = createPreset;
         _skinManager = skinManager;
         _navigation = navigation;
+        _toasts = toasts;
+        _logger = logger;
 
         _skinManager.EnvironmentChanged += OnEnvironmentChanged;
         _settings.Sync.Stable.PropertyChanged += OnClientSettingsChanged;
@@ -512,6 +521,66 @@ public sealed partial class SettingsPageViewModel : ObservableObject, IDisposabl
 
     [ObservableProperty] public partial string StableSummaryText { get; private set; } = string.Empty;
     [ObservableProperty] public partial string LazerSummaryText { get; private set; } = string.Empty;
+    [ObservableProperty] public partial bool IsExportingConfig { get; private set; }
+
+    public async Task<bool> ExportConfigJsonAsync(IStorageProvider storageProvider, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(storageProvider);
+        if (IsExportingConfig || _disposed) return false;
+
+        IsExportingConfig = true;
+        try
+        {
+            using var file = await storageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = UiText.Get("Settings_ExportJsonDialogTitle"),
+                SuggestedFileName = "appsettings.json",
+                DefaultExtension = "json",
+                ShowOverwritePrompt = true,
+                FileTypeChoices =
+                [
+                    new FilePickerFileType(UiText.Get("Settings_ExportJsonFileType"))
+                    {
+                        Patterns = ["*.json"],
+                        MimeTypes = ["application/json"]
+                    }
+                ]
+            });
+
+            if (file == null) return false;
+
+            await using var stream = await file.OpenWriteAsync();
+            await AppSettingsJsonExporter.ExportToStreamAsync(_settings, stream, cancellationToken);
+
+            var targetDisplay = file.TryGetLocalPath() ?? file.Name;
+            _toasts.CreateToast()
+                .OfType(NotificationType.Success)
+                .WithTitle(UiText.Get("Settings_ExportJson"))
+                .WithContent(UiText.Get("Settings_ExportJsonSuccess", targetDisplay))
+                .Dismiss().ByClicking()
+                .Queue();
+            return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to export configuration to JSON");
+            _toasts.CreateToast()
+                .OfType(NotificationType.Error)
+                .WithTitle(UiText.Get("Settings_ExportJsonFailed"))
+                .WithContent(ex.Message)
+                .Dismiss().ByClicking()
+                .Queue();
+            return false;
+        }
+        finally
+        {
+            IsExportingConfig = false;
+        }
+    }
 
     [RelayCommand]
     private Task ConfigureStable() => _navigation.RequestSyncPageAsync(GameClientType.Stable);

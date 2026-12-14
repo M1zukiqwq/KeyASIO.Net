@@ -117,6 +117,36 @@ KeyASIO has two main modes. Pick the one that matches your hardware.
 | VolumeEnabled | Software volume control. Disable for lowest latency when `RealtimeMode` is off. |
 | Volume | Configured device volume. |
 
+### 🖥️ JSON Export & Headless CLI (`KeyASIO.Cli`)
+
+You can export your configured settings to JSON from the GUI and run the audio/sync backend without any UI:
+
+1. **Export JSON from GUI:** Open **Settings → General → Export Configuration (JSON)** to save your current configuration as a formatted `.json` file (field names, structure, and enum strings match `appsettings.yaml`, with legacy obsolete sections omitted).
+2. **Start the headless CLI backend:** `KeyASIO.Cli` is a pure command-line executable with no Avalonia/GUI dependencies. It reads the JSON config in read-only mode (without overwriting your file), initializes the audio device, keyboard hooks, skin/memory sync, plugins, and RTSS monitoring, and shuts down cleanly on `Ctrl+C`.
+
+```powershell
+# Load ./appsettings.json and start the background backend
+KeyASIO.Cli.exe
+
+# Specify a JSON configuration file
+KeyASIO.Cli.exe .\my-config.json
+KeyASIO.Cli.exe -c .\my-config.json
+
+# Validate a JSON configuration and print a summary without starting audio or hooks
+KeyASIO.Cli.exe --validate .\my-config.json
+```
+
+| Option | Description |
+| --- | :-- |
+| `-c, --config <path>` | Path to the JSON configuration file (default: `./appsettings.json`). Can also be passed positionally. |
+| `--validate` | Parse and validate the JSON configuration, print a summary, and exit. |
+| `--no-plugins` | Skip loading `KeyAsio.Plugins.*.dll` assemblies. |
+| `--allow-multiple` | Allow running alongside another KeyASIO instance. |
+| `-v, --verbose` | Enable debug-level console logging. |
+| `--log-level <level>` | Set minimum console log level (`Trace`, `Debug`, `Information`, `Warning`, `Error`, `Critical`, `None`). |
+| `--version` | Print version information and exit. |
+| `-h, --help` | Print CLI usage help and exit. |
+
 ## ❓ FAQ
 
 <details>
@@ -149,16 +179,19 @@ The user-facing sections above are all most people need; the rest is optional.
 ```
 dotnet build -c Release
 dotnet run --project src/Apps/KeyAsio -c Release
+dotnet run --project src/Apps/KeyAsio.Cli -c Release -- -c appsettings.json
 ```
 
 ### Solution layout
 
 ```
 src/
-  Apps/KeyAsio/                 Avalonia + Suki GUI, OS integration, DI composition root
+  Apps/
+    KeyAsio/                    Avalonia + Suki GUI, OS integration, DI composition root
+    KeyAsio.Cli/                Pure headless CLI runner (no GUI deps), loads JSON config and hosts the backend
   Common/
-    KeyAsio.Application/        Plugin host, skin discovery, localization, session adapters
-    KeyAsio.Configuration/      appsettings.yaml, migration, self-documenting YAML comments
+    KeyAsio.Application/        Plugin host, skin discovery, keyboard bindings, localization, session adapters
+    KeyAsio.Configuration/      appsettings.yaml, JSON export/load, migration, self-documenting YAML comments
     KeyAsio.Plugins.Contracts/  The only API surface plugins compile against (trimmable)
     KeyAsio.Plugins.Abstractions/
     KeyAsio.Common/             Implementation-independent utilities
@@ -286,6 +319,11 @@ as YAML comments on save. Legacy configs are auto-migrated, including enum renam
 Notable knobs: `Sync.Scanning.{General,Timing}ScanInterval`, `Sync.Playback.{NightcoreBeats,
 LimiterType, BalanceMode}`, `Sync.Filters.{DisableBeatmapHitsounds, DisableStoryboardSamples,
 DisableSliderTicksAndSlides}`, `Performance.EnableAvx512`, `Update.Channel` (Stable/Beta).
+
+JSON export and loading are provided by `AppSettingsJsonExporter` and `AppSettingsJsonLoader` using
+source-generated `System.Text.Json` (trimmable, camelCase, string enums aligned with YAML, excluding
+`[Obsolete]` migration properties). The GUI exposes export in **Settings**, and `KeyASIO.Cli` consumes
+these JSON files directly for headless execution.
 
 ## 🚧 Roadmap (v4 Preview)
 

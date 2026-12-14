@@ -19,6 +19,7 @@
     <Project Path="tests\PlayingTests\PlayingTests.csproj" />
   </Folder>
   <Project Path="src\Apps\KeyAsio\KeyAsio.csproj" />
+  <Project Path="src\Apps\KeyAsio.Cli\KeyAsio.Cli.csproj" />
   <Project Path="src\Common\KeyAsio.Application\KeyAsio.Application.csproj" />
   <Project Path="src\Common\KeyAsio.Common\KeyAsio.Common.csproj" />
   <Project Path="src\Common\KeyAsio.Plugins.Contracts/KeyAsio.Plugins.Contracts.csproj" />

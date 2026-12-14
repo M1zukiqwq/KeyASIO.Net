@@ -1272,4 +1272,25 @@ How to fix:
   <data name="Sync_SharedSummaryFormat" xml:space="preserve">
     <value>Tail: {0} · Active filters: {1}</value>
   </data>
+  <data name="Settings_ExportJson" xml:space="preserve">
+    <value>Export Configuration (JSON)</value>
+  </data>
+  <data name="Settings_ExportJsonDescription" xml:space="preserve">
+    <value>Save current settings as a JSON file.</value>
+  </data>
+  <data name="Settings_ExportJsonAction" xml:space="preserve">
+    <value>Export JSON</value>
+  </data>
+  <data name="Settings_ExportJsonDialogTitle" xml:space="preserve">
+    <value>Export Configuration as JSON</value>
+  </data>
+  <data name="Settings_ExportJsonFileType" xml:space="preserve">
+    <value>JSON File</value>
+  </data>
+  <data name="Settings_ExportJsonSuccess" xml:space="preserve">
+    <value>Configuration exported to {0}</value>
+  </data>
+  <data name="Settings_ExportJsonFailed" xml:space="preserve">
+    <value>Failed to export configuration</value>
+  </data>
 </root>

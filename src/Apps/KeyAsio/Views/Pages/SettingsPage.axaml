@@ -81,6 +81,20 @@
               Header="{I18N {x:Static lang:SRKeys.Settings_LegacyModeKeyOnly}}"
               Icon="Keyboard"
               IsChecked="{Binding !Sync.EnableSync}" />
+
+            <Separator Classes="Section" />
+
+            <controls:SettingItem
+              Description="{I18N Settings_ExportJsonDescription}"
+              Header="{I18N Settings_ExportJson}"
+              Icon="CodeJson">
+              <Button
+                x:Name="ExportJsonButton"
+                Classes="Flat"
+                Click="OnExportJsonClick"
+                Content="{I18N Settings_ExportJsonAction}"
+                IsEnabled="{Binding !IsExportingConfig}" />
+            </controls:SettingItem>
           </StackPanel>
         </suki:GroupBox>
       </suki:GlassCard>

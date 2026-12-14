@@ -22,6 +22,7 @@
     <ProjectReference Include="..\..\Core\KeyAsio.Core.Audio\KeyAsio.Core.Audio.csproj" />
     <ProjectReference Include="..\..\Core\KeyAsio.Core.OsuAudio\KeyAsio.Core.OsuAudio.csproj" />
     <ProjectReference Include="..\..\Core\KeyAsio.Sync\KeyAsio.Sync.csproj" />
+    <ProjectReference Include="..\..\..\dependencies\Milki.Extensions\src\Milki.Extensions.MouseKeyHook\Milki.Extensions.MouseKeyHook.csproj" />
   </ItemGroup>
 
 </Project>

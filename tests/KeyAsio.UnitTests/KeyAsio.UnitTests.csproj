@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Apps\KeyAsio\KeyAsio.csproj" />
+    <ProjectReference Include="..\..\src\Apps\KeyAsio.Cli\KeyAsio.Cli.csproj" />
     <ProjectReference Include="..\..\src\Common\KeyAsio.Common\KeyAsio.Common.csproj" />
   </ItemGroup>
 
